@@ -380,6 +380,37 @@
   .achv-name{ font-family:'Anton', sans-serif; font-size:13px; letter-spacing:.5px; color:var(--ink); margin-bottom:3px; }
   .achv-desc{ font-size:10.5px; color:var(--muted); line-height:1.3; }
 
+  .dir-link{ cursor:pointer; border-bottom:1px dotted var(--muted); }
+  .dir-link:hover{ color:var(--amber); border-bottom-color:var(--amber); }
+  .filter-bar{ display:none; gap:8px; align-items:center; margin:-8px 0 14px; flex-wrap:wrap; }
+  .filter-chip{ display:inline-flex; align-items:center; gap:6px; background:#0a1f4d; border:1px solid var(--amber); color:var(--ink); border-radius:16px; padding:3px 4px 3px 12px; font-size:12px; }
+  .filter-chip button{ background:none; border:none; color:var(--muted); cursor:pointer; font-size:13px; min-width:30px; min-height:30px; }
+  .filter-chip button:hover{ color:var(--amber); }
+  .log-row{ display:flex; align-items:center; gap:10px; padding:4px 0; border-bottom:1px solid var(--line); font-size:12.5px; }
+  .log-date{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--amber); white-space:nowrap; }
+  .log-note{ flex:1; color:var(--muted); min-width:0; overflow-wrap:anywhere; }
+  .log-del{ background:none; border:none; color:var(--muted); cursor:pointer; font-size:14px; min-width:36px; min-height:36px; }
+  .log-del:hover{ color:var(--pink); }
+  .log-empty{ font-size:12.5px; color:var(--muted); margin:6px 0; }
+  .log-add{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .log-add input{ background:var(--panel); border:1px solid var(--line); border-radius:5px; padding:9px 10px; color:var(--ink); font-family:'IBM Plex Sans'; font-size:13px; min-width:0; color-scheme:dark; }
+  .log-add input:focus{ outline:none; border-color:var(--amber); }
+  .log-add #logNote{ flex:1 1 120px; }
+  .diary-summary{ text-align:center; font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--muted); margin:0 0 4px; }
+  .diary-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 4px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .diary-row:hover .diary-title{ color:var(--amber); }
+  .diary-title{ flex:1; font-weight:600; font-size:13.5px; min-width:0; overflow-wrap:anywhere; }
+  .diary-note{ flex-basis:100%; padding-left:58px; font-size:12px; color:var(--muted); }
+  .rewind-head{ text-align:center; margin-bottom:16px; }
+  .rewind-kicker{ font-family:'Anton', sans-serif; letter-spacing:2px; color:var(--amber); font-size:16px; margin-bottom:10px; }
+  .rewind-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .rewind-card{ border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:14px 10px; text-align:center; min-width:0; }
+  .rewind-card.wide{ grid-column:1 / -1; }
+  .rewind-big{ font-family:'Anton', sans-serif; font-size:34px; color:var(--amber); line-height:1.1; }
+  .rewind-text{ font-family:'Anton', sans-serif; font-size:18px; color:var(--ink); line-height:1.2; overflow-wrap:anywhere; }
+  .rewind-label{ font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:6px; }
+  .import-progress{ display:none; position:fixed; left:50%; transform:translateX(-50%); bottom:70px; background:var(--panel); border:1px solid var(--amber); color:var(--ink); border-radius:18px; padding:8px 16px; font-size:12px; z-index:60; box-shadow:var(--shadow); }
+
   .franchise-card{
     border:1px solid var(--line); border-radius:8px; background:var(--panel);
     padding:14px; margin-bottom:12px;
@@ -462,12 +493,16 @@
           <button class="btn btn-ghost" id="bulkTagsBtn" style="width:100%; text-align:left;">🏷️ Suggest Tags</button>
           <button class="btn btn-ghost" id="bulkBackfillBtn" style="width:100%; text-align:left;">🔗 Backfill Recommendations</button>
           <button class="btn btn-ghost" id="achievementsOpenBtn" style="width:100%; text-align:left;">🏆 Achievements</button>
+          <button class="btn btn-ghost" id="diaryOpenBtn" style="width:100%; text-align:left;">📖 Watch Diary</button>
+          <button class="btn btn-ghost" id="rewindOpenBtn" style="width:100%; text-align:left;">⏪ Rewind</button>
           <button class="btn btn-ghost" id="franchisesOpenBtn" style="width:100%; text-align:left;">🎞️ Franchise Tracker</button>
           <button class="btn btn-ghost" id="themeOpenBtn" style="width:100%; text-align:left;">🎨 Theme</button>
           <button class="btn btn-ghost" id="tagColorsOpenBtn" style="width:100%; text-align:left;">🏷️ Tag Colors</button>
           <button class="btn btn-ghost" id="exportBtn" style="width:100%; text-align:left;">⬇ Export Backup</button>
           <button class="btn btn-ghost" id="importBtn" style="width:100%; text-align:left;">⬆ Import Backup</button>
           <input type="file" id="importFileInput" accept="application/json" style="display:none;" />
+          <button class="btn btn-ghost" id="importCsvBtn" style="width:100%; text-align:left;">📄 Import CSV</button>
+          <input type="file" id="importCsvInput" accept=".csv,text/csv,text/plain" style="display:none;" />
         </div>
       </div>
     </div>
@@ -495,6 +530,13 @@
       <option value="movie">Movies Only</option>
       <option value="tv">TV Shows Only</option>
     </select>
+    <select class="filter" id="conditionFilter" style="display:none;">
+      <option value="all">All Conditions</option>
+      <option value="Sealed">Sealed</option>
+      <option value="Mint">Mint</option>
+      <option value="Good">Good</option>
+      <option value="Worn">Worn</option>
+    </select>
     <select class="filter" id="sortBy">
       <option value="recent">Recently Added</option>
       <option value="titleAsc">Title A–Z</option>
@@ -504,6 +546,8 @@
     </select>
     <button class="btn btn-primary" id="randomPickBtn">🎲 Pick For Me</button>
   </div>
+
+  <div class="filter-bar" id="activeFilters"></div>
 
   <div id="gridWrap"></div>
   </div>
@@ -616,6 +660,9 @@
         <div class="field"><label id="ratingLabel">MPAA Rating</label><input id="f_rating" placeholder="PG-13"/></div>
       </div>
       <div class="field"><label id="runtimeLabel">Runtime</label><input id="f_runtime" placeholder="1 Hr. 45 Min."/></div>
+      <div class="field"><label>Condition of your copy</label>
+        <select id="f_condition"><option value="">Not set</option><option>Sealed</option><option>Mint</option><option>Good</option><option>Worn</option></select>
+      </div>
       <div class="field"><label id="directorLabel">Director</label><input id="f_director" placeholder="Director name"/></div>
       <div class="field"><label>Genres (comma separated)</label><input id="f_genres" placeholder="Action, Comedy"/></div>
       <div class="field"><label>Tags — genre, season, mood (comma separated)</label><input id="f_tags" placeholder="Christmas, Rainy Day, 90s"/></div>
@@ -781,6 +828,30 @@
   </div>
 </div>
 
+<!-- Watch Diary Modal -->
+<div class="overlay" id="diaryOverlay" style="display:none;">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-head">
+      <h2>Watch Diary</h2>
+      <button class="close-x" id="closeDiary">✕</button>
+    </div>
+    <div class="modal-body" id="diaryBody"></div>
+  </div>
+</div>
+
+<!-- Rewind Modal -->
+<div class="overlay" id="rewindOverlay" style="display:none;">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-head">
+      <h2>Rewind</h2>
+      <button class="close-x" id="closeRewind">✕</button>
+    </div>
+    <div class="modal-body" id="rewindBody"></div>
+  </div>
+</div>
+
+<div class="import-progress" id="importProgress"></div>
+
 <!-- Franchise Tracker Modal -->
 <div class="overlay" id="franchisesOverlay" style="display:none;">
   <div class="modal" style="max-width:480px;">
@@ -898,9 +969,11 @@
     t._hideTimer = setTimeout(()=> t.classList.remove('show'), 2400);
   }
 
-  function showConfirm(message){
+  function showConfirm(message, yesLabel, danger){
     return new Promise(resolve=>{
       $('confirmMessage').textContent = message;
+      $('confirmYesBtn').textContent = yesLabel || 'Remove';
+      $('confirmYesBtn').className = 'btn ' + (danger === false ? 'btn-primary' : 'btn-danger');
       $('confirmOverlay').style.display = 'flex';
       const cleanup = (result)=>{
         $('confirmOverlay').style.display = 'none';
@@ -1108,7 +1181,11 @@
     return `${m} Min.`;
   }
 
+  let directorFilter = '';
+  function splitNames(s){ return (s||'').split(/\s*(?:,|&|\band\b)\s*/i).map(x=>x.trim()).filter(Boolean); }
+
   function getFiltered(){
+    const cond = $('conditionFilter').value;
     const search = $('searchInput').value.trim().toLowerCase();
     const genre = $('genreFilter').value;
     const format = $('formatFilter').value;
@@ -1122,6 +1199,8 @@
       if (format !== 'all' && m.format !== format) return false;
       if (tag !== 'all' && !(m.tags||[]).includes(tag)) return false;
       if (type !== 'all' && (m.mediaType||'movie') !== type) return false;
+      if (cond !== 'all' && m.condition !== cond) return false;
+      if (directorFilter && !splitNames(m.director).some(n => n.toLowerCase() === directorFilter.toLowerCase())) return false;
       return true;
     });
 
@@ -1140,11 +1219,14 @@
         || $('genreFilter').value !== 'all'
         || $('tagFilter').value !== 'all'
         || $('formatFilter').value !== 'all'
-        || $('typeFilter').value !== 'all';
+        || $('typeFilter').value !== 'all'
+        || $('conditionFilter').value !== 'all'
+        || directorFilter !== '';
   }
 
   function render(){
     refreshFilterOptions();
+    updateFilterChips();
     updateTicker();
     const list = getFiltered();
 
@@ -1174,6 +1256,20 @@
     });
   }
 
+  function updateFilterChips(){
+    const sel = $('conditionFilter');
+    sel.style.display = (collection.some(m=>m.condition) || sel.value !== 'all') ? '' : 'none';
+    const bar = $('activeFilters');
+    if (directorFilter){
+      bar.style.display = 'flex';
+      bar.innerHTML = `<span class="filter-chip">Director: ${escapeHtml(directorFilter)} <button id="clearDirBtn" aria-label="Clear director filter">✕</button></span>`;
+      $('clearDirBtn').onclick = ()=>{ directorFilter = ''; render(); };
+    } else {
+      bar.style.display = 'none';
+      bar.innerHTML = '';
+    }
+  }
+
   function updateTicker(){
     const strip = $('tickerStrip');
     const track = $('tickerTrack');
@@ -1185,13 +1281,14 @@
 
     const messages = [];
     const today = new Date();
-    const onThisDay = collection.find(m => {
-      if (!m.lastWatched) return false;
-      const d = new Date(m.lastWatched);
-      return d.getMonth() === today.getMonth() && d.getDate() === today.getDate() && d.getFullYear() !== today.getFullYear();
-    });
+    let onThisDay = null;
+    collection.forEach(m => getWatchLog(m).forEach(e => {
+      if (onThisDay) return;
+      const d = new Date(e.date);
+      if (d.getMonth() === today.getMonth() && d.getDate() === today.getDate() && d.getFullYear() !== today.getFullYear()) onThisDay = { m, date: e.date };
+    }));
     if (onThisDay){
-      messages.push(`ON THIS DAY: you watched "${onThisDay.title}" in ${new Date(onThisDay.lastWatched).getFullYear()}`);
+      messages.push(`ON THIS DAY: you watched "${onThisDay.m.title}" in ${new Date(onThisDay.date).getFullYear()}`);
     }
 
     const recentlyWatched = collection.filter(m => m.watched && m.lastWatched).sort((a,b)=> b.lastWatched - a.lastWatched)[0];
@@ -1286,10 +1383,11 @@
         ${poster}
         <div class="detail-info">
           <h3>${escapeHtml(m.title)}</h3>
-          <div class="sub">${escapeHtml(m.year||'')} ${m.runtime? '· '+escapeHtml(formatRuntime(m.runtime)):''} ${m.director? (m.mediaType==='tv' ? ' · created by '+escapeHtml(m.director) : ' · dir. '+escapeHtml(m.director)):''}</div>
+          <div class="sub">${escapeHtml(m.year||'')} ${m.runtime? '· '+escapeHtml(formatRuntime(m.runtime)):''} ${m.director? (m.mediaType==='tv' ? ' · created by ' : ' · dir. ')+directorLinksHtml(m.director):''}</div>
           <div class="badgerow">
             ${m.mediaType === 'tv' ? `<span class="badge fmt">📺 TV</span>` : ''}
             <span class="badge fmt">${escapeHtml(m.format||'DVD')}</span>
+            ${m.condition ? `<span class="badge rate" title="Condition of your copy">${escapeHtml(m.condition)}</span>` : ''}
             ${m.rating ? `<span class="badge rate">${escapeHtml(m.rating)}</span>` : ''}
             ${(m.genres||[]).map(g=>`<span class="badge fmt">${escapeHtml(g)}</span>`).join('')}
           </div>
@@ -1316,7 +1414,14 @@
           ${[1,2,3,4,5].map(i => `<span class="star${(m.myRating||0) >= i ? ' filled' : ''}" data-val="${i}">★</span>`).join('')}
         </div>
       </div>
-      <div style="margin:14px 0;">
+      <div class="divider">watch history</div>
+      <div id="watchLogList">${watchLogHtml(m)}</div>
+      <div class="log-add">
+        <input type="date" id="logDate" value="${dateInputValue(Date.now())}" />
+        <input id="logNote" placeholder="Note (optional)" maxlength="140" />
+        <button class="btn btn-ghost" id="logAddBtn">+ Log a watch</button>
+      </div>
+      <div style="margin:12px 0 14px;">
         ${m.watched
           ? `<button class="btn btn-ghost" id="toggleWatchedBtn" style="width:100%;">Mark as Unwatched</button>`
           : `<button class="btn btn-primary" id="toggleWatchedBtn" style="width:100%;">👁 Mark as Watched</button>`}
@@ -1374,13 +1479,45 @@
         openDetail(m.id, pickBadge);
       });
     });
-    $('toggleWatchedBtn').onclick = ()=>{
-      m.watched = !m.watched;
-      m.lastWatched = m.watched ? Date.now() : null;
+    $('toggleWatchedBtn').onclick = async ()=>{
+      if (m.watched){
+        const n = getWatchLog(m).length;
+        if (n > 1 && !(await showConfirm(`Clear all ${n} logged watches for "${m.title}"?`, 'Clear'))) return;
+        applyWatchLog(m, []);
+        toast('Marked as unwatched.');
+      } else {
+        applyWatchLog(m, [{ date: Date.now(), note: '' }]);
+        toast('Marked as watched.');
+      }
       saveCollection(); render();
       openDetail(m.id, pickBadge);
-      toast(m.watched ? 'Marked as watched.' : 'Marked as unwatched.');
     };
+    $('logAddBtn').onclick = ()=>{
+      const v = $('logDate').value;
+      if (!v){ toast('Pick a date first.'); return; }
+      const log = getWatchLog(m);
+      log.push({ date: dateFromInput(v), note: $('logNote').value.trim() });
+      applyWatchLog(m, log);
+      saveCollection(); render();
+      openDetail(m.id, pickBadge);
+      toast('Watch logged.');
+    };
+    document.querySelectorAll('.log-del').forEach(btn=>{
+      btn.onclick = ()=>{
+        const log = getWatchLog(m).sort((a,b)=> b.date - a.date);
+        log.splice(parseInt(btn.dataset.i, 10), 1);
+        applyWatchLog(m, log);
+        saveCollection(); render();
+        openDetail(m.id, pickBadge);
+      };
+    });
+    document.querySelectorAll('.dir-link').forEach(el=>{
+      el.onclick = ()=>{
+        directorFilter = el.dataset.dir;
+        closeDetail(); render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+    });
     $('deleteBtn').onclick = async ()=>{
       const ok = await showConfirm(`Remove "${m.title}" from the archive?`);
       if (ok){
@@ -1558,6 +1695,349 @@
       toast('That file doesn\'t look like a valid Archive backup.');
     }
   });
+
+  // ---------------- Watch log helpers ----------------
+  // watchLog = [{date, note}]. Older titles only have watched/lastWatched, so we synthesize one entry for them.
+  function getWatchLog(m){
+    if (Array.isArray(m.watchLog)) return m.watchLog.slice();
+    return (m.watched && m.lastWatched) ? [{ date: m.lastWatched, note: '' }] : [];
+  }
+  function applyWatchLog(m, log){
+    log.sort((a,b)=> b.date - a.date);
+    m.watchLog = log;
+    m.watched = log.length > 0;
+    m.lastWatched = log.length ? log[0].date : null;
+  }
+  function dateInputValue(ts){
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+  function dateFromInput(v){
+    const [y, mo, d] = v.split('-').map(Number);
+    return new Date(y, mo-1, d, 12).getTime(); // noon, so time zones can't push it to another day
+  }
+  function watchLogHtml(m){
+    const log = getWatchLog(m).sort((a,b)=> b.date - a.date);
+    if (!log.length) return m.watched ? `<p class="log-empty">Watched (no date recorded).</p>` : `<p class="log-empty">Nothing logged yet.</p>`;
+    return log.map((e,i)=>`
+      <div class="log-row">
+        <span class="log-date">${new Date(e.date).toLocaleDateString()}</span>
+        <span class="log-note">${escapeHtml(e.note||'')}</span>
+        <button class="log-del" data-i="${i}" title="Remove this entry" aria-label="Remove this entry">✕</button>
+      </div>`).join('');
+  }
+  function directorLinksHtml(str){
+    return splitNames(str).map(n => `<span class="dir-link" data-dir="${escapeAttr(n)}" title="Show everything you own by ${escapeAttr(n)}">${escapeHtml(n)}</span>`).join(', ');
+  }
+
+  // ---------------- Watch Diary ----------------
+  $('diaryOpenBtn').addEventListener('click', ()=>{
+    $('settingsMenu').style.display = 'none';
+    renderDiary();
+    $('diaryOverlay').style.display = 'flex';
+  });
+  $('closeDiary').addEventListener('click', ()=> $('diaryOverlay').style.display = 'none');
+  $('diaryOverlay').addEventListener('click', e=>{ if (e.target.id==='diaryOverlay') $('diaryOverlay').style.display='none'; });
+
+  function renderDiary(){
+    const entries = [];
+    collection.forEach(m => getWatchLog(m).forEach(e => entries.push({ m, date: e.date, note: e.note || '' })));
+    entries.sort((a,b)=> b.date - a.date);
+    const body = $('diaryBody');
+    if (!entries.length){
+      body.innerHTML = `<p class="log-empty" style="text-align:center; padding:24px 0;">No watches logged yet. Open any title and tap "Log a watch" to start your diary.</p>`;
+      return;
+    }
+    const uniq = new Set(entries.map(e=>e.m.id)).size;
+    let html = `<p class="diary-summary">${entries.length} watch${entries.length===1?'':'es'} · ${uniq} title${uniq===1?'':'s'}</p>`;
+    let lastKey = '';
+    entries.forEach(e=>{
+      const d = new Date(e.date);
+      const key = d.toLocaleString(undefined, { month:'long', year:'numeric' });
+      if (key !== lastKey){ html += `<div class="divider">${escapeHtml(key)}</div>`; lastKey = key; }
+      html += `
+        <div class="diary-row" data-id="${escapeAttr(e.m.id)}">
+          <span class="log-date">${d.toLocaleDateString(undefined, { month:'short', day:'numeric' })}</span>
+          <span class="diary-title">${escapeHtml(e.m.title)}</span>
+          <span class="badge fmt">${escapeHtml(e.m.format||'DVD')}</span>
+          ${e.note ? `<div class="diary-note">${escapeHtml(e.note)}</div>` : ''}
+        </div>`;
+    });
+    body.innerHTML = html;
+    body.querySelectorAll('.diary-row').forEach(r=>{
+      r.onclick = ()=>{ $('diaryOverlay').style.display = 'none'; openDetail(r.dataset.id); };
+    });
+  }
+
+  // ---------------- Rewind (year in review) ----------------
+  $('rewindOpenBtn').addEventListener('click', ()=>{
+    $('settingsMenu').style.display = 'none';
+    renderRewind();
+    $('rewindOverlay').style.display = 'flex';
+  });
+  $('closeRewind').addEventListener('click', ()=> $('rewindOverlay').style.display = 'none');
+  $('rewindOverlay').addEventListener('click', e=>{ if (e.target.id==='rewindOverlay') $('rewindOverlay').style.display='none'; });
+
+  function renderRewind(year){
+    const years = new Set();
+    collection.forEach(m => getWatchLog(m).forEach(e => years.add(new Date(e.date).getFullYear())));
+    const yearList = [...years].sort((a,b)=> b - a);
+    if (year == null) year = yearList.length ? yearList[0] : new Date().getFullYear();
+    if (!yearList.includes(year)) yearList.unshift(year);
+
+    const entries = [];
+    collection.forEach(m => getWatchLog(m).forEach(e => { if (new Date(e.date).getFullYear() === year) entries.push({ m, date: e.date }); }));
+    entries.sort((a,b)=> a.date - b.date);
+
+    const body = $('rewindBody');
+    const head = `<div class="rewind-head"><div class="rewind-kicker">YOUR ${year} AT THE ARCHIVE</div>
+      <select class="filter" id="rewindYearSel">${yearList.map(y=>`<option value="${y}"${y===year?' selected':''}>${y}</option>`).join('')}</select></div>`;
+    const bind = ()=>{ $('rewindYearSel').onchange = ()=> renderRewind(parseInt($('rewindYearSel').value, 10)); };
+
+    if (!entries.length){
+      body.innerHTML = head + `<p class="log-empty" style="text-align:center; padding:20px 0;">No watches logged in ${year} yet. Log a watch from any title and it will show up here.</p>`;
+      bind();
+      return;
+    }
+
+    const uniqueTitles = new Set(entries.map(e=>e.m.id)).size;
+    let minutes = 0;
+    entries.forEach(e => { minutes += parseRuntimeToMinutes(e.m.runtime) || 0; });
+    const hours = Math.round(minutes / 60);
+
+    const top = fn => {
+      const c = {};
+      entries.forEach(e => fn(e.m).forEach(k => { c[k] = (c[k]||0) + 1; }));
+      return Object.entries(c).sort((a,b)=> b[1] - a[1])[0] || null;
+    };
+    const topGenre = top(m => m.genres || []);
+    const topTag = top(m => m.tags || []);
+    const topFormat = top(m => [m.format || 'DVD']);
+    const topDir = top(m => splitNames(m.director));
+
+    const monthCounts = Array(12).fill(0);
+    entries.forEach(e => monthCounts[new Date(e.date).getMonth()]++);
+    const bestMonth = monthCounts.indexOf(Math.max(...monthCounts));
+    const monthName = new Date(year, bestMonth, 1).toLocaleString(undefined, { month:'long' });
+
+    const dayIdx = [...new Set(entries.map(e => { const d = new Date(e.date); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); }))].sort((a,b)=> a - b);
+    let streak = 1, run = 1;
+    for (let i = 1; i < dayIdx.length; i++){ run = (dayIdx[i] === dayIdx[i-1] + 1) ? run + 1 : 1; streak = Math.max(streak, run); }
+
+    const fav = entries.filter(e => e.m.myRating).sort((a,b)=> b.m.myRating - a.m.myRating)[0];
+    const added = collection.filter(m => m.dateAdded && new Date(m.dateAdded).getFullYear() === year).length;
+    const rewatches = entries.length - uniqueTitles;
+    const short = ts => new Date(ts).toLocaleDateString(undefined, { month:'short', day:'numeric' });
+
+    const big = (n, label) => `<div class="rewind-card"><div class="rewind-big">${n}</div><div class="rewind-label">${label}</div></div>`;
+    const txt = (t, label, wide) => `<div class="rewind-card${wide?' wide':''}"><div class="rewind-text">${escapeHtml(t)}</div><div class="rewind-label">${label}</div></div>`;
+
+    const cards = [
+      big(entries.length, entries.length === 1 ? 'watch' : 'watches'),
+      big(uniqueTitles, uniqueTitles === 1 ? 'different title' : 'different titles'),
+      hours > 0 ? big(hours, 'hours watched') : '',
+      rewatches > 0 ? big(rewatches, rewatches === 1 ? 'rewatch' : 'rewatches') : '',
+      streak >= 2 ? big(streak, 'day streak') : '',
+      txt(monthName, `busiest month · ${monthCounts[bestMonth]}`),
+      topGenre ? txt(topGenre[0], `top genre · ${topGenre[1]}`) : '',
+      topTag ? txt(topTag[0], `top tag · ${topTag[1]}`) : '',
+      topFormat ? txt(topFormat[0], `top format · ${topFormat[1]}`) : '',
+      (topDir && topDir[1] >= 2) ? txt(topDir[0], `most-watched director · ${topDir[1]}`) : '',
+      fav ? txt(fav.m.title, `your highest rated · ${'★'.repeat(fav.m.myRating)}`, true) : '',
+      txt(entries[0].m.title, `first watch · ${short(entries[0].date)}`, true),
+      entries.length > 1 ? txt(entries[entries.length-1].m.title, `latest watch · ${short(entries[entries.length-1].date)}`, true) : '',
+      added > 0 ? big(added, added === 1 ? 'title added to the archive' : 'titles added to the archive') : '',
+    ].filter(Boolean);
+
+    body.innerHTML = head + `<div class="rewind-grid">${cards.join('')}</div>`;
+    bind();
+  }
+
+  // ---------------- CSV import ----------------
+  const CSV_FIELDS = {
+    title:['title','name','movie','film','movie title','show'],
+    year:['year','release year','released','release date'],
+    format:['format','media','medium','disc'],
+    kind:['type','media type','mediatype','kind'],
+    director:['director','creator','directed by'],
+    genres:['genres','genre'],
+    tags:['tags','tag'],
+    season:['season','seasons'],
+    rating:['rating','mpaa','mpaa rating','tv rating'],
+    myRating:['my rating','myrating','stars','score'],
+    runtime:['runtime','length','duration'],
+    plot:['plot','notes','description','synopsis','overview'],
+    barcode:['barcode','upc','ean'],
+    condition:['condition'],
+    watched:['watched','seen'],
+    posterUrl:['poster','poster url','cover','image'],
+  };
+
+  function parseCsv(text){
+    text = text.replace(/^﻿/, '');
+    const first = text.split(/\r?\n/, 1)[0];
+    const delim = [',', ';', '\t'].map(d => [d, first.split(d).length]).sort((a,b)=> b[1] - a[1])[0][0];
+    const rows = []; let row = [], cell = '', inQ = false;
+    for (let i = 0; i < text.length; i++){
+      const c = text[i];
+      if (inQ){
+        if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else inQ = false; }
+        else cell += c;
+      } else if (c === '"') inQ = true;
+      else if (c === delim){ row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r'){
+        if (c === '\r' && text[i+1] === '\n') i++;
+        row.push(cell); cell = ''; rows.push(row); row = [];
+      } else cell += c;
+    }
+    if (cell !== '' || row.length){ row.push(cell); rows.push(row); }
+    return rows.filter(r => r.some(x => x.trim() !== ''));
+  }
+  function csvFormat(v){
+    const s = (v||'').toLowerCase();
+    if (!s) return '';
+    if (/vhs/.test(s)) return 'VHS';
+    if (/blu|\bbd\b|4k|uhd/.test(s)) return 'Blu-ray';
+    if (/dvd/.test(s)) return 'DVD';
+    return 'Other';
+  }
+  function csvCondition(v){
+    const s = (v||'').toLowerCase();
+    if (/seal/.test(s)) return 'Sealed';
+    if (/mint|new/.test(s)) return 'Mint';
+    if (/good|\bvg\b/.test(s)) return 'Good';
+    if (/worn|fair|poor|used|rough|accept/.test(s)) return 'Worn';
+    return '';
+  }
+  function csvRowToItem(r, col){
+    const get = k => col[k] != null ? (r[col[k]] || '').trim() : '';
+    const title = get('title');
+    if (!title) return null;
+    let format = csvFormat(get('format'));
+    let mediaType = 'movie';
+    const kind = get('kind');
+    if (kind){
+      if (/tv|show|series/i.test(kind)) mediaType = 'tv';
+      else if (!format) format = csvFormat(kind);
+    }
+    const season = get('season');
+    if (season) mediaType = 'tv';
+    const list = s => s.split(/[;,|]/).map(x=>x.trim()).filter(Boolean);
+    const stars = Math.round(parseFloat(get('myRating')));
+    return {
+      id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random())),
+      title,
+      mediaType,
+      season,
+      year: (get('year').match(/\d{4}/) || [''])[0],
+      format: format || 'DVD',
+      condition: csvCondition(get('condition')),
+      rating: get('rating'),
+      runtime: get('runtime') ? formatRuntime(get('runtime')) : '',
+      director: get('director'),
+      genres: list(get('genres')),
+      tags: list(get('tags')),
+      plot: get('plot'),
+      trailer: '',
+      barcode: get('barcode'),
+      posterUrl: /^https?:\/\//i.test(get('posterUrl')) ? get('posterUrl') : '',
+      altPosters: [], cast: [],
+      tmdbId: null, collectionId: null, collectionName: null, seriesChecked: false,
+      watched: /^(y|yes|true|1|x|✓|watched|seen)$/i.test(get('watched')),
+      lastWatched: null,
+      myRating: (stars >= 1 && stars <= 5) ? stars : 0,
+      dateAdded: Date.now(),
+    };
+  }
+
+  $('importCsvBtn').addEventListener('click', ()=>{
+    $('settingsMenu').style.display = 'none';
+    $('importCsvInput').click();
+  });
+  $('importCsvInput').addEventListener('change', async e=>{
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try{ await importCsvFile(file); }
+    catch(err){ console.error(err); toast("Couldn't read that CSV."); }
+  });
+
+  async function importCsvFile(file){
+    const rows = parseCsv(await file.text());
+    if (rows.length < 2){ toast('That CSV has no rows to import.'); return; }
+    const header = rows[0].map(x => x.trim().toLowerCase());
+    const col = {};
+    Object.entries(CSV_FIELDS).forEach(([k, names])=>{
+      const i = header.findIndex(x => names.includes(x));
+      if (i > -1) col[k] = i;
+    });
+    if (col.title == null){
+      toast('No Title column found. The first row needs column names like Title, Year, Format.');
+      return;
+    }
+    const seen = new Set(collection.map(m => normalizeTitle(m.title) + '|' + (m.format||'DVD')));
+    const fresh = []; let dupes = 0;
+    rows.slice(1).forEach(r=>{
+      const it = csvRowToItem(r, col);
+      if (!it) return;
+      const key = normalizeTitle(it.title) + '|' + it.format;
+      if (seen.has(key)){ dupes++; return; }
+      seen.add(key);
+      fresh.push(it);
+    });
+    if (!fresh.length){ toast(`Nothing new to import (${dupes} already in your archive).`); return; }
+
+    const ok = await showConfirm(`Import ${fresh.length} title${fresh.length===1?'':'s'}?${dupes ? ` (${dupes} duplicate${dupes===1?'':'s'} skipped.)` : ''}`, 'Import', false);
+    if (!ok) return;
+    fresh.forEach(it => collection.push(it));
+    await saveCollection();
+    render();
+    toast(`Imported ${fresh.length} title${fresh.length===1?'':'s'}.`);
+
+    const needArt = fresh.filter(it => !it.posterUrl);
+    if (needArt.length && getTmdbKey()){
+      const mins = Math.max(1, Math.round(needArt.length * 1.5 / 60));
+      const go = await showConfirm(`Fetch cover art, plot and cast from TMDB for ${needArt.length} title${needArt.length===1?'':'s'}? About ${mins} min. You can keep using the app.`, 'Fetch', false);
+      if (go) enrichImported(needArt.map(i => i.id));
+    }
+  }
+
+  async function enrichImported(ids){
+    const pill = $('importProgress');
+    pill.style.display = 'block';
+    let done = 0, filled = 0;
+    for (const id of ids){
+      done++;
+      pill.textContent = `Fetching details ${done}/${ids.length}…`;
+      const m = collection.find(x => x.id === id);
+      if (!m) continue;
+      let d = null;
+      try{ d = m.mediaType === 'tv' ? await tmdbLookupTvByTitle(m.title, m.year) : await tmdbLookupByTitle(m.title, m.year); }catch(e){}
+      if (d){
+        if (!m.posterUrl && d.posterUrl) m.posterUrl = d.posterUrl;
+        if (!m.plot && d.plot) m.plot = d.plot;
+        if (!m.year && d.year) m.year = d.year;
+        if (!m.runtime && d.runtime) m.runtime = formatRuntime(d.runtime);
+        if (!m.rating && d.rating) m.rating = d.rating;
+        if (!m.director && d.director) m.director = d.director;
+        if (!(m.genres||[]).length && d.genres) m.genres = d.genres;
+        if (!m.trailer && d.trailerUrl) m.trailer = d.trailerUrl;
+        if (d.altPosterUrls && d.altPosterUrls.length) m.altPosters = d.altPosterUrls;
+        m.cast = d.cast || m.cast || [];
+        m.tmdbId = d.tmdbId || null;
+        m.collectionId = d.collectionId || null;
+        m.collectionName = d.collectionName || null;
+        m.seriesChecked = m.mediaType !== 'tv' && !!d.tmdbId;
+        filled++;
+      }
+      if (done % 5 === 0){ await saveCollection(); render(); }
+      await new Promise(r => setTimeout(r, 350));
+    }
+    await saveCollection();
+    render();
+    pill.style.display = 'none';
+    toast(`Filled in details for ${filled} of ${ids.length} titles.`);
+  }
 
   // ---------------- Stats ----------------
   function buildStatsHtml(){
@@ -2328,6 +2808,7 @@
     ['f_title','f_year','f_rating','f_runtime','f_director','f_genres','f_tags','f_plot','f_trailer','f_barcode','f_poster','f_season']
       .forEach(id => $(id).value = '');
     $('f_format').value = 'DVD';
+    $('f_condition').value = '';
     setMediaType('movie');
     draftAltPosters = [];
     renderAltPosterThumbs();
@@ -2398,6 +2879,7 @@
     $('f_title').value = m.title||'';
     $('f_year').value = m.year||'';
     $('f_format').value = m.format||'DVD';
+    $('f_condition').value = m.condition||'';
     $('f_rating').value = m.rating||'';
     $('f_runtime').value = m.runtime||'';
     $('f_director').value = m.director||'';
@@ -3112,6 +3594,7 @@
       season: currentMediaType === 'tv' ? $('f_season').value.trim() : '',
       year: $('f_year').value.trim(),
       format: $('f_format').value,
+      condition: $('f_condition').value,
       rating: $('f_rating').value.trim(),
       runtime: formatRuntime($('f_runtime').value.trim()),
       director: $('f_director').value.trim(),
@@ -3152,7 +3635,7 @@
   $('saveMovieBtn').addEventListener('click', saveCurrentDraft);
 
   // ---------------- Filter listeners ----------------
-  ['searchInput','genreFilter','formatFilter','tagFilter','typeFilter','sortBy'].forEach(id=>{
+  ['searchInput','genreFilter','formatFilter','tagFilter','typeFilter','conditionFilter','sortBy'].forEach(id=>{
     $(id).addEventListener('input', render);
     $(id).addEventListener('change', render);
   });
