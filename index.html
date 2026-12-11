@@ -380,6 +380,8 @@
   .achv-name{ font-family:'Anton', sans-serif; font-size:13px; letter-spacing:.5px; color:var(--ink); margin-bottom:3px; }
   .achv-desc{ font-size:10.5px; color:var(--muted); line-height:1.3; }
 
+  .menu-label{ font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; padding:6px 4px 0; }
+  .menu-label:first-child{ padding-top:0; }
   .dir-link{ cursor:pointer; border-bottom:1px dotted var(--muted); }
   .dir-link:hover{ color:var(--amber); border-bottom-color:var(--amber); }
   .filter-bar{ display:none; gap:8px; align-items:center; margin:-8px 0 14px; flex-wrap:wrap; }
@@ -480,30 +482,41 @@
           <div class="label" id="counterLabel">Tapes &amp; Discs</div>
         </div>
       </div>
+      <div style="display:flex; gap:8px; align-items:flex-start;">
       <div style="position:relative;">
-        <button class="btn btn-ghost" id="settingsMenuBtn" title="Sync & Lookup Setup" style="padding:10px 12px; font-size:16px;">🎥</button>
-        <div id="settingsMenu" style="display:none; position:absolute; right:0; top:calc(100% + 8px); background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:var(--shadow); padding:8px; flex-direction:column; gap:6px; min-width:190px; max-width:min(80vw, 260px); max-height:min(70vh, 520px); overflow-y:auto; -webkit-overflow-scrolling:touch; z-index:10;">
-          <button class="btn btn-ghost" id="syncOpenBtn" style="width:100%; text-align:left;">🎞️ Sync Devices</button>
-          <button class="btn btn-ghost" id="lookupSettingsBtn" style="width:100%; text-align:left;">🔎 Lookup Setup</button>
+        <button class="btn btn-ghost" id="featuresMenuBtn" title="Features" aria-label="Features menu" style="padding:10px 12px; font-size:16px;">🎥</button>
+        <div id="featuresMenu" class="hdr-menu" style="display:none; position:absolute; right:0; top:calc(100% + 8px); background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:var(--shadow); padding:8px; flex-direction:column; gap:6px; min-width:200px; max-width:min(80vw, 260px); max-height:min(70vh, 520px); overflow-y:auto; -webkit-overflow-scrolling:touch; z-index:10;">
           <button class="btn btn-ghost" id="wishlistOpenBtn" style="width:100%; text-align:left;">📼 Wishlist</button>
           <div style="height:1px; background:var(--line); margin:2px 0;"></div>
           <button class="btn btn-ghost" id="statsOpenBtn" style="width:100%; text-align:left;">🎬 Collection Stats</button>
+          <button class="btn btn-ghost" id="diaryOpenBtn" style="width:100%; text-align:left;">📖 Watch Diary</button>
+          <button class="btn btn-ghost" id="rewindOpenBtn" style="width:100%; text-align:left;">⏪ Rewind</button>
+          <button class="btn btn-ghost" id="franchisesOpenBtn" style="width:100%; text-align:left;">🎞️ Franchise Tracker</button>
+          <button class="btn btn-ghost" id="achievementsOpenBtn" style="width:100%; text-align:left;">🏆 Achievements</button>
+        </div>
+      </div>
+      <div style="position:relative;">
+        <button class="btn btn-ghost" id="settingsMenuBtn" title="Setup" aria-label="Setup menu" style="padding:10px 12px; font-size:16px;">⚙️</button>
+        <div id="settingsMenu" class="hdr-menu" style="display:none; position:absolute; right:0; top:calc(100% + 8px); background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:var(--shadow); padding:8px; flex-direction:column; gap:6px; min-width:200px; max-width:min(80vw, 260px); max-height:min(70vh, 520px); overflow-y:auto; -webkit-overflow-scrolling:touch; z-index:10;">
+          <div class="menu-label">Connect</div>
+          <button class="btn btn-ghost" id="syncOpenBtn" style="width:100%; text-align:left;">🎞️ Sync Devices</button>
+          <button class="btn btn-ghost" id="lookupSettingsBtn" style="width:100%; text-align:left;">🔎 Lookup Setup</button>
+          <div class="menu-label">Look &amp; feel</div>
+          <button class="btn btn-ghost" id="themeOpenBtn" style="width:100%; text-align:left;">🎨 Theme</button>
+          <button class="btn btn-ghost" id="tagColorsOpenBtn" style="width:100%; text-align:left;">🏷️ Tag Colors</button>
+          <div class="menu-label">Library tools</div>
           <button class="btn btn-ghost" id="bulkTrailerBtn" style="width:100%; text-align:left;">📺 Fetch Missing Trailers</button>
           <button class="btn btn-ghost" id="bulkCoversBtn" style="width:100%; text-align:left;">🍿 Fetch Alternate Covers</button>
           <button class="btn btn-ghost" id="bulkTagsBtn" style="width:100%; text-align:left;">🏷️ Suggest Tags</button>
           <button class="btn btn-ghost" id="bulkBackfillBtn" style="width:100%; text-align:left;">🔗 Backfill Recommendations</button>
-          <button class="btn btn-ghost" id="achievementsOpenBtn" style="width:100%; text-align:left;">🏆 Achievements</button>
-          <button class="btn btn-ghost" id="diaryOpenBtn" style="width:100%; text-align:left;">📖 Watch Diary</button>
-          <button class="btn btn-ghost" id="rewindOpenBtn" style="width:100%; text-align:left;">⏪ Rewind</button>
-          <button class="btn btn-ghost" id="franchisesOpenBtn" style="width:100%; text-align:left;">🎞️ Franchise Tracker</button>
-          <button class="btn btn-ghost" id="themeOpenBtn" style="width:100%; text-align:left;">🎨 Theme</button>
-          <button class="btn btn-ghost" id="tagColorsOpenBtn" style="width:100%; text-align:left;">🏷️ Tag Colors</button>
+          <div class="menu-label">Backup &amp; import</div>
           <button class="btn btn-ghost" id="exportBtn" style="width:100%; text-align:left;">⬇ Export Backup</button>
           <button class="btn btn-ghost" id="importBtn" style="width:100%; text-align:left;">⬆ Import Backup</button>
           <input type="file" id="importFileInput" accept="application/json" style="display:none;" />
           <button class="btn btn-ghost" id="importCsvBtn" style="width:100%; text-align:left;">📄 Import CSV</button>
           <input type="file" id="importCsvInput" accept=".csv,text/csv,text/plain" style="display:none;" />
         </div>
+      </div>
       </div>
     </div>
   </header>
@@ -1635,16 +1648,21 @@
   $('randomPickBtn').addEventListener('click', pickRandomMovie);
 
   // ---------------- Settings gear menu ----------------
-  $('settingsMenuBtn').addEventListener('click', (e)=>{
-    e.stopPropagation();
-    const menu = $('settingsMenu');
-    menu.style.display = (menu.style.display === 'flex') ? 'none' : 'flex';
+  const MENU_PAIRS = [['featuresMenuBtn','featuresMenu'], ['settingsMenuBtn','settingsMenu']];
+  function closeHeaderMenus(){ MENU_PAIRS.forEach(([,m]) => { $(m).style.display = 'none'; }); }
+  MENU_PAIRS.forEach(([btnId, menuId])=>{
+    $(btnId).addEventListener('click', (e)=>{
+      e.stopPropagation();
+      const menu = $(menuId);
+      const wasOpen = menu.style.display === 'flex';
+      closeHeaderMenus();
+      menu.style.display = wasOpen ? 'none' : 'flex';
+    });
+    // any tap on an item inside a menu closes it
+    $(menuId).addEventListener('click', (e)=>{ if (e.target.closest('button')) closeHeaderMenus(); });
   });
   document.addEventListener('click', (e)=>{
-    const menu = $('settingsMenu');
-    if (menu.style.display === 'flex' && !menu.contains(e.target) && e.target.id !== 'settingsMenuBtn'){
-      menu.style.display = 'none';
-    }
+    if (!e.target.closest('.hdr-menu')) closeHeaderMenus();
   });
   $('syncOpenBtn').addEventListener('click', ()=> $('settingsMenu').style.display = 'none');
   $('lookupSettingsBtn').addEventListener('click', ()=> $('settingsMenu').style.display = 'none');
