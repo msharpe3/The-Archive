@@ -3811,6 +3811,26 @@
       .trim();
   }
 
+  // Store listings are messy ("Major League (DVD) Tom Berenger Charlie Sheen Widescreen"), so try the
+  // full title, then the part before a dash/colon, then shorter and shorter versions until TMDB finds something.
+  function titleQueryVariants(title, isTv){
+    const out = [];
+    const add = q => { q = (q || '').replace(/\s{2,}/g, ' ').replace(/[\s\-:,|\/&]+$/, '').trim(); if (q.length > 1 && !out.some(o => o.toLowerCase() === q.toLowerCase())) out.push(q); };
+    const base = isTv ? stripSeasonText(title) : title;
+    add(base);
+    add(base.split(/\s[-–|\/]\s|:\s|,\s/)[0]);
+    const words = base.split(/\s+/);
+    for (let n = words.length - 1; n >= 2 && out.length < 8; n--) add(words.slice(0, n).join(' '));
+    return out;
+  }
+  async function searchTmdbSmart(title, isTv){
+    for (const q of titleQueryVariants(title, isTv)){
+      const r = await searchTmdbMulti(q);
+      if (r && r.length) return r;
+    }
+    return null;
+  }
+
   function guessFormatFromText(...texts){
     const combined = texts.filter(Boolean).join(' ').toLowerCase();
     if (/\b(vhs|video ?cassette|videotape|video tape)\b/.test(combined)) return 'VHS';
@@ -3918,9 +3938,8 @@
 
     // Best match first, with the other candidates one tap away (like picking the right release on Discogs)
     if (getTmdbKey()){
-      const query = looksLikeTv ? stripSeasonText(searchTitle) : searchTitle;
       let cands = null;
-      try{ cands = await searchTmdbMulti(query); }catch(e){ cands = null; }
+      try{ cands = await searchTmdbSmart(searchTitle, looksLikeTv); }catch(e){ cands = null; }
       if (cands && cands.length){
         const want = looksLikeTv ? 'tv' : 'movie';
         cands = cands.filter(c => c.mediaType === want).concat(cands.filter(c => c.mediaType !== want));
@@ -3976,9 +3995,11 @@
       return;
     }
 
-    let msg = `Found the product but no movie match — check the title above, or edit and save as-is.`;
-    if (!guessedFormat) msg += ` (Couldn't tell VHS/DVD/Blu-ray from the listing — double-check the Format field.)`;
-    setStatus(`<div class="status-line" style="color:var(--pink);">${msg}</div>`);
+    // Product found but the movie database didn't recognize it: hand over to title search, pre-filled
+    switchTab('manual');
+    $('titleLookupInput').value = cleanTitleForSearch(stripSeasonText(searchTitle).split(/\s[-–|\/]\s|:\s/)[0]);
+    if (guessedFormat) $('f_format').value = guessedFormat;
+    setStatus(`<div class="status-line" style="color:var(--pink);">The barcode is "${escapeHtml(product.title)}", but the movie database didn't recognize that wording. I filled the search box below. Tap Fetch Info, or fix the title first. The barcode stays attached.</div>`);
   }
 
   async function pickBarcodeCandidate(i){
