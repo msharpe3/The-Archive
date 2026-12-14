@@ -382,6 +382,20 @@
 
   .menu-label{ font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; padding:6px 4px 0; }
   .menu-label:first-child{ padding-top:0; }
+  .card-season{ margin:2px 0 6px; font-family:'IBM Plex Mono', monospace; font-size:10.5px; color:var(--teal); }
+  .sr-row{ display:flex; align-items:center; gap:10px; padding:6px; margin-bottom:6px; border:1px solid var(--line); border-radius:5px; cursor:pointer; background:#0a1f4d; font-size:12.5px; }
+  .sr-row:hover{ border-color:var(--amber); }
+  .season-head{ display:flex; align-items:center; gap:12px; margin-bottom:4px; }
+  .season-head img{ width:44px; height:66px; object-fit:cover; border-radius:3px; flex-shrink:0; }
+  .season-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:10px; margin:12px 0; }
+  .season-tile{ position:relative; border:2px solid var(--line); border-radius:6px; background:var(--panel); padding:0; cursor:pointer; overflow:hidden; text-align:center; color:var(--ink); font-family:inherit; }
+  .season-tile.sel{ border-color:var(--amber); box-shadow:0 0 0 1px var(--amber); }
+  .season-tile img, .season-tile .ph{ width:100%; aspect-ratio:2/3; object-fit:cover; display:block; background:#0a1f4d; }
+  .season-tile .ph{ display:flex; align-items:center; justify-content:center; font-family:'Anton', sans-serif; font-size:20px; color:var(--muted); }
+  .season-tile .lab{ font-family:'IBM Plex Mono', monospace; font-size:11px; padding:5px 2px 1px; }
+  .season-tile .sub{ font-size:10px; color:var(--muted); padding-bottom:5px; }
+  .season-tile .own{ position:absolute; top:4px; left:4px; background:#1fae5b; color:#fff; font-size:9.5px; font-weight:700; border-radius:3px; padding:1px 5px; }
+  .season-tile .chk{ position:absolute; top:4px; right:4px; background:var(--amber); color:#000; font-size:12px; font-weight:700; border-radius:50%; width:20px; height:20px; line-height:20px; }
   .dir-link{ cursor:pointer; border-bottom:1px dotted var(--muted); }
   .dir-link:hover{ color:var(--amber); border-bottom-color:var(--amber); }
   .filter-bar{ display:none; gap:8px; align-items:center; margin:-8px 0 14px; flex-wrap:wrap; }
@@ -590,6 +604,7 @@
       <div class="tabs" id="addTabs">
         <div class="tab active" data-tab="scan">Scan Barcode</div>
         <div class="tab" data-tab="manual">Enter Manually</div>
+        <div class="tab" data-tab="seasons">📀 TV Seasons</div>
       </div>
 
       <div id="scanPane">
@@ -607,6 +622,15 @@
           <input id="barcodeInput" placeholder="e.g. 025192103826" />
           <button class="btn btn-primary" id="barcodeLookupBtn">Use This Code</button>
         </div>
+      </div>
+
+      <div id="seasonsPane" style="display:none;">
+        <p class="scan-hint" style="text-align:left; padding-left:0;">Collecting a show on DVD? Search it, tick the seasons you own, and each one is added with its own cover.</p>
+        <div class="lookup-row">
+          <input id="seasonsSearchInput" placeholder="Show title, e.g. The Sopranos" />
+          <button type="button" class="btn btn-primary" id="seasonsSearchBtn">Search</button>
+        </div>
+        <div id="seasonsResults" style="margin-top:10px;"></div>
       </div>
 
       <div id="manualPane" style="display:none;">
@@ -1218,7 +1242,7 @@
     });
 
     list.sort((a,b)=>{
-      if (sortBy === 'titleAsc') return a.title.localeCompare(b.title);
+      if (sortBy === 'titleAsc') return a.title.localeCompare(b.title) || seasonSortKey(a) - seasonSortKey(b);
       if (sortBy === 'yearDesc') return (parseInt(b.year)||0) - (parseInt(a.year)||0);
       if (sortBy === 'yearAsc') return (parseInt(a.year)||0) - (parseInt(b.year)||0);
       if (sortBy === 'myRatingDesc') return (b.myRating||0) - (a.myRating||0);
@@ -1351,10 +1375,18 @@
   function normalizeTitle(t){
     return (t || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   }
+  function seasonSortKey(m){
+    if (Array.isArray(m.seasonNumbers) && m.seasonNumbers.length) return m.seasonNumbers[0];
+    return m.seasonNumber != null ? m.seasonNumber : 999;
+  }
   function findSiblings(m){
     const key = normalizeTitle(m.title);
     if (!key) return [];
-    return collection.filter(x => x.id !== m.id && normalizeTitle(x.title) === key);
+    const isTv = (m.mediaType || 'movie') === 'tv';
+    return collection.filter(x => x.id !== m.id
+      && normalizeTitle(x.title) === key
+      && (x.mediaType || 'movie') === (m.mediaType || 'movie')
+      && (!isTv || (x.season || '') === (m.season || '')));
   }
 
   function cardHtml(m){
@@ -1368,6 +1400,7 @@
         ${poster}
         <div class="meta">
           <p class="title">${escapeHtml(m.title)}${m.year?` <span style="color:var(--muted);font-weight:400;">(${escapeHtml(m.year)})</span>`:''}</p>
+          ${m.mediaType === 'tv' && m.season ? `<p class="card-season">${escapeHtml(m.season)}</p>` : ''}
           <div class="badgerow">
             ${m.mediaType === 'tv' ? `<span class="badge fmt">📺 TV</span>` : ''}
             <span class="badge fmt">${escapeHtml(m.format||'DVD')}</span>
@@ -2055,6 +2088,221 @@
     render();
     pill.style.display = 'none';
     toast(`Filled in details for ${filled} of ${ids.length} titles.`);
+  }
+
+  // ---------------- TV seasons builder ----------------
+  let seasonsShow = null;           // TMDB details for the show being built
+  let seasonsPicked = new Set();    // 'all' or season numbers (as strings)
+
+  async function searchTvForSeasons(query){
+    const key = getTmdbKey();
+    if (!key) return null;
+    try{
+      const res = await fetch(`https://api.themoviedb.org/3/search/tv?api_key=${encodeURIComponent(key)}&query=${encodeURIComponent(query)}`);
+      const data = await res.json();
+      return (data.results || []).slice(0, 8).map(r => ({
+        id: r.id,
+        title: r.name || '',
+        year: (r.first_air_date || '').slice(0, 4),
+        posterUrl: r.poster_path ? `https://image.tmdb.org/t/p/w200${r.poster_path}` : '',
+      }));
+    }catch(e){ return null; }
+  }
+
+  async function runSeasonsSearch(){
+    const q = $('seasonsSearchInput').value.trim();
+    const box = $('seasonsResults');
+    if (!q) return;
+    if (!getTmdbKey()){
+      box.innerHTML = `<p class="log-empty" style="text-align:center;">Add your TMDB key in Setup → Lookup Setup to use this.</p>`;
+      return;
+    }
+    box.innerHTML = `<div class="status-line" style="justify-content:center;"><span class="spinner"></span> Searching…</div>`;
+    const results = await searchTvForSeasons(q);
+    if (!results){ box.innerHTML = `<p class="log-empty" style="text-align:center;">Search failed. Check your connection and try again.</p>`; return; }
+    if (!results.length){ box.innerHTML = `<p class="log-empty" style="text-align:center;">No TV shows found for "${escapeHtml(q)}".</p>`; return; }
+    box.innerHTML = results.map((r, i) => `
+      <div class="sr-row" data-idx="${i}">
+        ${r.posterUrl ? `<img src="${escapeAttr(r.posterUrl)}" style="width:32px; height:48px; object-fit:cover; border-radius:3px; flex-shrink:0;" />` : `<div style="width:32px; height:48px; border-radius:3px; background:#132a75; flex-shrink:0;"></div>`}
+        <div style="flex:1;">${escapeHtml(r.title)} ${r.year ? `<span style="color:var(--muted);">(${escapeHtml(r.year)})</span>` : ''}</div>
+        <span style="color:var(--amber); font-size:11px; font-family:'IBM Plex Mono', monospace;">Pick seasons</span>
+      </div>`).join('');
+    box.querySelectorAll('.sr-row').forEach(row => {
+      row.addEventListener('click', ()=> loadSeasonsShow(results[parseInt(row.dataset.idx, 10)].id));
+    });
+  }
+  $('seasonsSearchBtn').addEventListener('click', runSeasonsSearch);
+  $('seasonsSearchInput').addEventListener('keydown', e=>{ if (e.key === 'Enter'){ e.preventDefault(); runSeasonsSearch(); } });
+
+  async function loadSeasonsShow(id){
+    const box = $('seasonsResults');
+    box.innerHTML = `<div class="status-line" style="justify-content:center;"><span class="spinner"></span> Loading seasons…</div>`;
+    const d = await tmdbGetTvDetailsById(id);
+    if (!d || !d.seasons){ box.innerHTML = `<p class="log-empty" style="text-align:center;">Couldn't load that show. Try again.</p>`; return; }
+    seasonsShow = d;
+    seasonsPicked = new Set();
+    renderSeasonsGrid();
+  }
+
+  function seasonNumsOf(m){
+    if (Array.isArray(m.seasonNumbers) && m.seasonNumbers.length) return m.seasonNumbers;
+    if (m.seasonNumber != null) return [m.seasonNumber];
+    const one = /^Season (\d+)$/i.exec(m.season || '');
+    return one ? [parseInt(one[1], 10)] : [];
+  }
+  function ownedSeasonsMap(show){
+    const key = normalizeTitle(show.title);
+    const owned = {}; // 'all' or number -> [formats]
+    collection.forEach(m => {
+      if ((m.mediaType || 'movie') !== 'tv') return;
+      if (!(m.tmdbId === show.tmdbId || normalizeTitle(m.title) === key)) return;
+      if (/complete series/i.test(m.season || '')) (owned['all'] = owned['all'] || []).push(m.format || 'DVD');
+      seasonNumsOf(m).forEach(n => { (owned[n] = owned[n] || []).push(m.format || 'DVD'); });
+    });
+    return owned;
+  }
+  function seasonRangeLabel(nums){
+    const s = nums.slice().sort((a,b)=> a - b);
+    const contiguous = s.every((n, i) => i === 0 || n === s[i-1] + 1);
+    return contiguous ? `Seasons ${s[0]}-${s[s.length-1]}` : `Seasons ${s.join(', ')}`;
+  }
+
+  function renderSeasonsGrid(){
+    const show = seasonsShow;
+    const box = $('seasonsResults');
+    const owned = ownedSeasonsMap(show);
+    const real = show.seasons.filter(s => s.number > 0);
+    const specials = show.seasons.find(s => s.number === 0);
+    const ownedCount = real.filter(s => owned[s.number]).length;
+    const tiles = real.concat(specials ? [specials] : []).map(s => {
+      const k = String(s.number);
+      const own = owned[s.number];
+      return `
+        <button type="button" class="season-tile${seasonsPicked.has(k) ? ' sel' : ''}" data-k="${k}">
+          ${own ? `<span class="own">✓ ${escapeHtml(own[0])}${own.length > 1 ? ' +' + (own.length-1) : ''}</span>` : ''}
+          ${seasonsPicked.has(k) ? `<span class="chk">✓</span>` : ''}
+          ${s.thumbUrl ? `<img src="${escapeAttr(s.thumbUrl)}" alt="" />` : `<div class="ph">${s.number === 0 ? 'SP' : 'S' + s.number}</div>`}
+          <div class="lab">${s.number === 0 ? 'Specials' : 'Season ' + s.number}</div>
+          <div class="sub">${s.year ? escapeHtml(s.year) : ''}${s.episodes ? ' · ' + s.episodes + ' ep' : ''}</div>
+        </button>`;
+    });
+    const allOwn = owned['all'];
+    tiles.push(`
+        <button type="button" class="season-tile${seasonsPicked.has('all') ? ' sel' : ''}" data-k="all">
+          ${allOwn ? `<span class="own">✓ ${escapeHtml(allOwn[0])}</span>` : ''}
+          ${seasonsPicked.has('all') ? `<span class="chk">✓</span>` : ''}
+          ${show.posterUrl ? `<img src="${escapeAttr(show.posterUrl)}" alt="" />` : `<div class="ph">ALL</div>`}
+          <div class="lab">Complete Series</div>
+          <div class="sub">one big box set</div>
+        </button>`);
+
+    const n = seasonsPicked.size;
+    box.innerHTML = `
+      <div class="season-head">
+        ${show.posterUrl ? `<img src="${escapeAttr(show.posterUrl)}" alt="" />` : ''}
+        <div>
+          <div style="font-family:'Anton', sans-serif; font-size:17px; letter-spacing:.5px;">${escapeHtml(show.title)}</div>
+          <div style="font-size:12px; color:var(--muted);">You own ${ownedCount} of ${real.length} seasons</div>
+        </div>
+      </div>
+      <div class="season-grid">${tiles.join('')}</div>
+      <div class="row2">
+        <div class="field"><label>Format</label>
+          <select id="seasonsFormat"><option>DVD</option><option>VHS</option><option>Blu-ray</option><option>Other</option></select></div>
+        <div class="field"><label>Condition</label>
+          <select id="seasonsCondition"><option value="">Not set</option><option>Sealed</option><option>Mint</option><option>Good</option><option>Worn</option></select></div>
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; margin:0 0 12px; text-transform:none; font-size:12.5px; color:var(--ink);">
+        <input type="checkbox" id="seasonsCombine" style="width:16px; height:16px; flex-shrink:0;" />
+        Combine the seasons I picked into one box set (e.g. "Seasons 1-3")
+      </label>
+      <div style="display:flex; gap:8px; margin-bottom:8px;">
+        <button type="button" class="btn btn-ghost" id="seasonsSelectMissing" style="flex:1;">Select all I don't own</button>
+        <button type="button" class="btn btn-ghost" id="seasonsClear" style="flex:0 0 auto;">Clear</button>
+      </div>
+      <button type="button" class="btn btn-primary" id="seasonsAddBtn" style="width:100%;" ${n ? '' : 'disabled'}>${n ? `Add ${n} to Archive` : 'Tap seasons above to pick them'}</button>
+      <button type="button" class="btn btn-ghost" id="seasonsBackBtn" style="width:100%; margin-top:8px;">← Search another show</button>`;
+
+    box.querySelectorAll('.season-tile').forEach(t => {
+      t.addEventListener('click', ()=>{
+        const k = t.dataset.k;
+        if (seasonsPicked.has(k)) seasonsPicked.delete(k); else seasonsPicked.add(k);
+        const fmt = $('seasonsFormat').value, cond = $('seasonsCondition').value, comb = $('seasonsCombine').checked;
+        renderSeasonsGrid();
+        $('seasonsFormat').value = fmt; $('seasonsCondition').value = cond; $('seasonsCombine').checked = comb;
+      });
+    });
+    $('seasonsSelectMissing').onclick = ()=>{
+      seasonsPicked = new Set(real.filter(s => !owned[s.number]).map(s => String(s.number)));
+      renderSeasonsGrid();
+    };
+    $('seasonsClear').onclick = ()=>{ seasonsPicked = new Set(); renderSeasonsGrid(); };
+    $('seasonsAddBtn').onclick = addSelectedSeasons;
+    $('seasonsBackBtn').onclick = ()=>{ seasonsShow = null; $('seasonsResults').innerHTML = ''; $('seasonsSearchInput').focus(); };
+  }
+
+  async function addSelectedSeasons(){
+    const show = seasonsShow;
+    if (!show || !seasonsPicked.size) return;
+    const format = $('seasonsFormat').value;
+    const condition = $('seasonsCondition').value;
+    const combine = $('seasonsCombine').checked;
+    const bySeason = n => show.seasons.find(s => s.number === n);
+
+    const make = (label, nums, season) => {
+      const poster = (season && season.posterUrl) || show.posterUrl || '';
+      const alts = [show.posterUrl].concat(show.altPosterUrls || []).filter(u => u && u !== poster).slice(0, 4);
+      return {
+        id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
+        title: show.title,
+        mediaType: 'tv',
+        season: label,
+        seasonNumber: nums.length === 1 ? nums[0] : null,
+        seasonNumbers: nums,
+        year: (season && season.year) || show.year || '',
+        format, condition,
+        rating: show.rating || '',
+        runtime: show.runtime ? formatRuntime(show.runtime) : '',
+        director: show.director || '',
+        genres: show.genres || [],
+        tags: [],
+        plot: (season && season.overview) || show.plot || '',
+        trailer: show.trailerUrl || '',
+        barcode: '',
+        posterUrl: poster,
+        altPosters: alts,
+        cast: show.cast || [],
+        tmdbId: show.tmdbId || null,
+        collectionId: null, collectionName: null, seriesChecked: true,
+        watched: false, lastWatched: null, myRating: 0,
+        dateAdded: Date.now(),
+      };
+    };
+
+    const items = [];
+    const nums = [...seasonsPicked].filter(k => k !== 'all').map(Number).sort((a,b)=> a - b);
+    if (seasonsPicked.has('all')) items.push(make('Complete Series', [], null));
+    if (combine && nums.length > 1){
+      items.push(make(seasonRangeLabel(nums), nums, bySeason(nums[0])));
+    } else {
+      nums.forEach(n => items.push(make(n === 0 ? 'Specials' : `Season ${n}`, [n], bySeason(n))));
+    }
+
+    // skip anything already owned in the same format
+    const sig = m => `${normalizeTitle(m.title)}|${m.format || 'DVD'}|${m.season || ''}`;
+    const have = new Set(collection.filter(m => (m.mediaType||'movie') === 'tv').map(sig));
+    const fresh = items.filter(it => !have.has(sig(it)));
+    const skipped = items.length - fresh.length;
+    if (!fresh.length){ toast(`Already in your archive (${format}).`); return; }
+
+    // newest-first sort keeps Season 1 on top when added together
+    fresh.forEach((it, i) => { it.dateAdded = Date.now() + (fresh.length - i); });
+    fresh.forEach(it => collection.push(it));
+    await saveCollection();
+    render();
+    toast(`Added ${fresh.length} ${fresh.length === 1 ? 'set' : 'sets'} of ${show.title}.${skipped ? ` (${skipped} already owned, skipped.)` : ''}`);
+    seasonsPicked = new Set();
+    renderSeasonsGrid();
   }
 
   // ---------------- Stats ----------------
@@ -2930,6 +3178,8 @@
     document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===name));
     $('scanPane').style.display = name==='scan' ? 'block' : 'none';
     $('manualPane').style.display = name==='manual' ? 'block' : 'none';
+    $('seasonsPane').style.display = name==='seasons' ? 'block' : 'none';
+    $('addModalTitle').textContent = name==='seasons' ? 'Add TV Seasons' : (editingId ? 'Edit ' : 'Add a ') + (currentMediaType === 'tv' ? 'TV Show' : 'Movie');
     if (name!=='scan') stopCamera();
   }
   document.querySelectorAll('.tab').forEach(t=> t.addEventListener('click', ()=> switchTab(t.dataset.tab)));
@@ -3291,6 +3541,15 @@
         rating: rating,
         trailerUrl: trailerVid ? `https://www.youtube.com/watch?v=${trailerVid.key}` : '',
         numberOfSeasons: d.number_of_seasons || null,
+        seasons: (d.seasons || []).map(s => ({
+          number: s.season_number,
+          name: s.name || '',
+          overview: s.overview || '',
+          year: (s.air_date || '').slice(0, 4),
+          episodes: s.episode_count || 0,
+          posterUrl: s.poster_path ? `https://image.tmdb.org/t/p/w780${s.poster_path}` : '',
+          thumbUrl: s.poster_path ? `https://image.tmdb.org/t/p/w185${s.poster_path}` : '',
+        })),
       };
     }catch(e){
       return null;
