@@ -604,7 +604,6 @@
       <div class="tabs" id="addTabs">
         <div class="tab active" data-tab="scan">Scan Barcode</div>
         <div class="tab" data-tab="manual">Enter Manually</div>
-        <div class="tab" data-tab="seasons">📀 TV Seasons</div>
       </div>
 
       <div id="scanPane">
@@ -617,20 +616,15 @@
           <button class="btn btn-ghost" id="stopCamBtn" style="display:none; flex:1;">Stop Camera</button>
           <button class="btn btn-ghost" id="flashToggleBtn" style="display:none; flex:0 0 auto;">🔦 Flash</button>
         </div>
+        <div style="margin-top:8px;">
+          <button class="btn btn-ghost" id="photoScanBtn" style="width:100%;">📸 Scan from a photo <span style="color:var(--muted); font-weight:400;">(sharper on iPhone)</span></button>
+          <input type="file" id="photoScanInput" accept="image/*" capture="environment" style="display:none;" />
+        </div>
         <div class="divider">or type the barcode</div>
         <div class="lookup-row">
           <input id="barcodeInput" placeholder="e.g. 025192103826" />
           <button class="btn btn-primary" id="barcodeLookupBtn">Use This Code</button>
         </div>
-      </div>
-
-      <div id="seasonsPane" style="display:none;">
-        <p class="scan-hint" style="text-align:left; padding-left:0;">Collecting a show on DVD? Search it, tick the seasons you own, and each one is added with its own cover.</p>
-        <div class="lookup-row">
-          <input id="seasonsSearchInput" placeholder="Show title, e.g. The Sopranos" />
-          <button type="button" class="btn btn-primary" id="seasonsSearchBtn">Search</button>
-        </div>
-        <div id="seasonsResults" style="margin-top:10px;"></div>
       </div>
 
       <div id="manualPane" style="display:none;">
@@ -2090,58 +2084,46 @@
     toast(`Filled in details for ${filled} of ${ids.length} titles.`);
   }
 
-  // ---------------- TV seasons builder ----------------
+  // ---------------- TV seasons (inline in the Add flow) ----------------
+  // When the thing being added turns out to be a TV show (from a barcode scan or a search pick),
+  // the Add window shows every season with its own cover so you can tick the sets you own.
   let seasonsShow = null;           // TMDB details for the show being built
   let seasonsPicked = new Set();    // 'all' or season numbers (as strings)
+  let seasonCtx = null;             // {format, hint:{nums,all}} from a barcode scan
+  let seasonPickerActive = false;
+  let barcodeCtx = null;            // {product, candidates, format, image, hint} from the last scan
+  let pendingSeasonCtx = null;
 
-  async function searchTvForSeasons(query){
-    const key = getTmdbKey();
-    if (!key) return null;
-    try{
-      const res = await fetch(`https://api.themoviedb.org/3/search/tv?api_key=${encodeURIComponent(key)}&query=${encodeURIComponent(query)}`);
-      const data = await res.json();
-      return (data.results || []).slice(0, 8).map(r => ({
-        id: r.id,
-        title: r.name || '',
-        year: (r.first_air_date || '').slice(0, 4),
-        posterUrl: r.poster_path ? `https://image.tmdb.org/t/p/w200${r.poster_path}` : '',
-      }));
-    }catch(e){ return null; }
+  const ORDINALS = ['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth','eleventh','twelfth','thirteenth','fourteenth','fifteenth','sixteenth','seventeenth','eighteenth','nineteenth','twentieth'];
+  const CARDINALS = ['one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+
+  // Pulls season numbers out of a product listing like "The Sopranos: The Complete Second Season"
+  function parseSeasonHint(text){
+    const t = (text || '').toLowerCase();
+    const nums = new Set();
+    let m;
+    const range = /seasons?\s+(\d{1,2})\s*(?:-|–|to|through)\s*(\d{1,2})/g;
+    while ((m = range.exec(t))){ for (let i = +m[1]; i <= +m[2] && i - +m[1] < 60; i++) nums.add(i); }
+    const list = /seasons?\s+(\d{1,2}(?:\s*(?:,|&|and)\s*\d{1,2})+)/g;
+    while ((m = list.exec(t))){ m[1].split(/\s*(?:,|&|and)\s*/).forEach(n => nums.add(+n)); }
+    const single = /seasons?\s+(\d{1,2})\b/g;
+    while ((m = single.exec(t))) nums.add(+m[1]);
+    const word = /seasons?\s+([a-z]+)\b/g;
+    while ((m = word.exec(t))){ const i = CARDINALS.indexOf(m[1]); if (i > -1) nums.add(i + 1); }
+    const ord = /\b([a-z]+)\s+season\b/g;
+    while ((m = ord.exec(t))){ const i = ORDINALS.indexOf(m[1]); if (i > -1) nums.add(i + 1); }
+    const numOrd = /\b(\d{1,2})(?:st|nd|rd|th)\s+season\b/g;
+    while ((m = numOrd.exec(t))) nums.add(+m[1]);
+    const all = nums.size === 0 && /complete (series|collection)|series collection|entire series/.test(t);
+    return { nums: [...nums].filter(n => n >= 0).sort((a,b)=> a - b), all };
   }
-
-  async function runSeasonsSearch(){
-    const q = $('seasonsSearchInput').value.trim();
-    const box = $('seasonsResults');
-    if (!q) return;
-    if (!getTmdbKey()){
-      box.innerHTML = `<p class="log-empty" style="text-align:center;">Add your TMDB key in Setup → Lookup Setup to use this.</p>`;
-      return;
-    }
-    box.innerHTML = `<div class="status-line" style="justify-content:center;"><span class="spinner"></span> Searching…</div>`;
-    const results = await searchTvForSeasons(q);
-    if (!results){ box.innerHTML = `<p class="log-empty" style="text-align:center;">Search failed. Check your connection and try again.</p>`; return; }
-    if (!results.length){ box.innerHTML = `<p class="log-empty" style="text-align:center;">No TV shows found for "${escapeHtml(q)}".</p>`; return; }
-    box.innerHTML = results.map((r, i) => `
-      <div class="sr-row" data-idx="${i}">
-        ${r.posterUrl ? `<img src="${escapeAttr(r.posterUrl)}" style="width:32px; height:48px; object-fit:cover; border-radius:3px; flex-shrink:0;" />` : `<div style="width:32px; height:48px; border-radius:3px; background:#132a75; flex-shrink:0;"></div>`}
-        <div style="flex:1;">${escapeHtml(r.title)} ${r.year ? `<span style="color:var(--muted);">(${escapeHtml(r.year)})</span>` : ''}</div>
-        <span style="color:var(--amber); font-size:11px; font-family:'IBM Plex Mono', monospace;">Pick seasons</span>
-      </div>`).join('');
-    box.querySelectorAll('.sr-row').forEach(row => {
-      row.addEventListener('click', ()=> loadSeasonsShow(results[parseInt(row.dataset.idx, 10)].id));
-    });
-  }
-  $('seasonsSearchBtn').addEventListener('click', runSeasonsSearch);
-  $('seasonsSearchInput').addEventListener('keydown', e=>{ if (e.key === 'Enter'){ e.preventDefault(); runSeasonsSearch(); } });
-
-  async function loadSeasonsShow(id){
-    const box = $('seasonsResults');
-    box.innerHTML = `<div class="status-line" style="justify-content:center;"><span class="spinner"></span> Loading seasons…</div>`;
-    const d = await tmdbGetTvDetailsById(id);
-    if (!d || !d.seasons){ box.innerHTML = `<p class="log-empty" style="text-align:center;">Couldn't load that show. Try again.</p>`; return; }
-    seasonsShow = d;
-    seasonsPicked = new Set();
-    renderSeasonsGrid();
+  function stripSeasonText(title){
+    const cut = (title || '')
+      .replace(/[:\-–,]?\s*(the\s+)?(complete\s+)?(\w+\s+)?(seasons?|series)\b.*$/i, '')
+      .replace(/[:\-–,]?\s*(the\s+)?complete\s+(collection|box set|edition)\b.*$/i, '')
+      .replace(/[\s:\-–,]+$/, '')
+      .trim();
+    return cut || title;
   }
 
   function seasonNumsOf(m){
@@ -2167,9 +2149,25 @@
     return contiguous ? `Seasons ${s[0]}-${s[s.length-1]}` : `Seasons ${s.join(', ')}`;
   }
 
-  function renderSeasonsGrid(){
+  function showSeasonPicker(show, ctx){
+    seasonsShow = show;
+    seasonCtx = ctx || null;
+    seasonPickerActive = true;
+    seasonsPicked = new Set();
+    if (ctx && ctx.hint){
+      const have = new Set(show.seasons.map(s => s.number));
+      ctx.hint.nums.filter(n => have.has(n)).forEach(n => seasonsPicked.add(String(n)));
+      if (ctx.hint.all) seasonsPicked.add('all');
+    }
+    $('resultPane').style.display = 'block';
+    $('formSections').style.display = 'none';
+    renderSeasonPicker();
+    setStatus('');
+  }
+
+  function renderSeasonPicker(keep){
     const show = seasonsShow;
-    const box = $('seasonsResults');
+    const box = $('resultPane');
     const owned = ownedSeasonsMap(show);
     const real = show.seasons.filter(s => s.number > 0);
     const specials = show.seasons.find(s => s.number === 0);
@@ -2197,7 +2195,9 @@
         </button>`);
 
     const n = seasonsPicked.size;
+    const fmtVal = keep ? keep.fmt : ((seasonCtx && seasonCtx.format) || $('f_format').value || 'DVD');
     box.innerHTML = `
+      <div style="text-align:center; font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:1.5px; color:var(--teal); text-transform:uppercase; margin-bottom:12px;">📺 TV show — which sets do you own?</div>
       <div class="season-head">
         ${show.posterUrl ? `<img src="${escapeAttr(show.posterUrl)}" alt="" />` : ''}
         <div>
@@ -2220,25 +2220,30 @@
         <button type="button" class="btn btn-ghost" id="seasonsSelectMissing" style="flex:1;">Select all I don't own</button>
         <button type="button" class="btn btn-ghost" id="seasonsClear" style="flex:0 0 auto;">Clear</button>
       </div>
-      <button type="button" class="btn btn-primary" id="seasonsAddBtn" style="width:100%;" ${n ? '' : 'disabled'}>${n ? `Add ${n} to Archive` : 'Tap seasons above to pick them'}</button>
-      <button type="button" class="btn btn-ghost" id="seasonsBackBtn" style="width:100%; margin-top:8px;">← Search another show</button>`;
+      <button type="button" class="btn btn-primary" id="seasonsAddBtn" style="width:100%;" ${n ? '' : 'disabled'}>${n ? `Add ${n} to Archive` : 'Tap the seasons you own'}</button>
+      <button type="button" class="btn btn-ghost" id="seasonsManualBtn" style="width:100%; margin-top:8px;">Enter details manually instead</button>`;
+
+    $('seasonsFormat').value = fmtVal;
+    if (keep){ $('seasonsCondition').value = keep.cond; $('seasonsCombine').checked = keep.comb; }
 
     box.querySelectorAll('.season-tile').forEach(t => {
       t.addEventListener('click', ()=>{
         const k = t.dataset.k;
         if (seasonsPicked.has(k)) seasonsPicked.delete(k); else seasonsPicked.add(k);
-        const fmt = $('seasonsFormat').value, cond = $('seasonsCondition').value, comb = $('seasonsCombine').checked;
-        renderSeasonsGrid();
-        $('seasonsFormat').value = fmt; $('seasonsCondition').value = cond; $('seasonsCombine').checked = comb;
+        renderSeasonPicker({ fmt: $('seasonsFormat').value, cond: $('seasonsCondition').value, comb: $('seasonsCombine').checked });
       });
     });
     $('seasonsSelectMissing').onclick = ()=>{
       seasonsPicked = new Set(real.filter(s => !owned[s.number]).map(s => String(s.number)));
-      renderSeasonsGrid();
+      renderSeasonPicker({ fmt: $('seasonsFormat').value, cond: $('seasonsCondition').value, comb: $('seasonsCombine').checked });
     };
-    $('seasonsClear').onclick = ()=>{ seasonsPicked = new Set(); renderSeasonsGrid(); };
+    $('seasonsClear').onclick = ()=>{
+      seasonsPicked = new Set();
+      renderSeasonPicker({ fmt: $('seasonsFormat').value, cond: $('seasonsCondition').value, comb: $('seasonsCombine').checked });
+    };
     $('seasonsAddBtn').onclick = addSelectedSeasons;
-    $('seasonsBackBtn').onclick = ()=>{ seasonsShow = null; $('seasonsResults').innerHTML = ''; $('seasonsSearchInput').focus(); };
+    $('seasonsManualBtn').onclick = ()=>{ hideResultPane(); switchTab('manual'); };
+    decorateBarcodeResultPane();
   }
 
   async function addSelectedSeasons(){
@@ -2247,6 +2252,7 @@
     const format = $('seasonsFormat').value;
     const condition = $('seasonsCondition').value;
     const combine = $('seasonsCombine').checked;
+    const barcode = ($('f_barcode').value || '').trim();
     const bySeason = n => show.seasons.find(s => s.number === n);
 
     const make = (label, nums, season) => {
@@ -2287,22 +2293,21 @@
     } else {
       nums.forEach(n => items.push(make(n === 0 ? 'Specials' : `Season ${n}`, [n], bySeason(n))));
     }
+    // a scanned barcode belongs to one box, so only attach it when a single set is being added
+    if (items.length === 1 && barcode) items[0].barcode = barcode;
 
-    // skip anything already owned in the same format
     const sig = m => `${normalizeTitle(m.title)}|${m.format || 'DVD'}|${m.season || ''}`;
     const have = new Set(collection.filter(m => (m.mediaType||'movie') === 'tv').map(sig));
     const fresh = items.filter(it => !have.has(sig(it)));
     const skipped = items.length - fresh.length;
     if (!fresh.length){ toast(`Already in your archive (${format}).`); return; }
 
-    // newest-first sort keeps Season 1 on top when added together
-    fresh.forEach((it, i) => { it.dateAdded = Date.now() + (fresh.length - i); });
+    fresh.forEach((it, i) => { it.dateAdded = Date.now() + (fresh.length - i); }); // Season 1 stays on top
     fresh.forEach(it => collection.push(it));
     await saveCollection();
     render();
     toast(`Added ${fresh.length} ${fresh.length === 1 ? 'set' : 'sets'} of ${show.title}.${skipped ? ` (${skipped} already owned, skipped.)` : ''}`);
-    seasonsPicked = new Set();
-    renderSeasonsGrid();
+    closeAdd();
   }
 
   // ---------------- Stats ----------------
@@ -3089,11 +3094,13 @@
     $('titleLookupInput').value = '';
     $('lookupStatus').innerHTML = '';
     $('titleLookupResults').innerHTML = '';
+    barcodeCtx = null; pendingSeasonCtx = null;
     hideResultPane();
     switchTab('scan');
   }
 
   function showResultPane(m, siblingCount){
+    if (seasonPickerActive) return; // a TV show is being added season by season
     const poster = m.posterUrl
       ? `<img src="${escapeAttr(m.posterUrl)}" style="width:110px; border-radius:6px; flex-shrink:0;" onerror="this.outerHTML='<div class=\\'cover-fallback\\' style=\\'width:110px;\\'>${escapeAttr(m.title).replace(/'/g,"\\'")}</div>'" />`
       : `<div class="cover-fallback" style="width:110px;">${escapeHtml(m.title)}</div>`;
@@ -3121,8 +3128,10 @@
     $('formSections').style.display = 'none';
     $('quickAddBtn').onclick = ()=> saveCurrentDraft();
     $('editFirstBtn').onclick = ()=>{ hideResultPane(); switchTab('manual'); };
+    decorateBarcodeResultPane();
   }
   function hideResultPane(){
+    seasonPickerActive = false;
     $('resultPane').style.display = 'none';
     $('resultPane').innerHTML = '';
     $('formSections').style.display = 'block';
@@ -3178,8 +3187,6 @@
     document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===name));
     $('scanPane').style.display = name==='scan' ? 'block' : 'none';
     $('manualPane').style.display = name==='manual' ? 'block' : 'none';
-    $('seasonsPane').style.display = name==='seasons' ? 'block' : 'none';
-    $('addModalTitle').textContent = name==='seasons' ? 'Add TV Seasons' : (editingId ? 'Edit ' : 'Add a ') + (currentMediaType === 'tv' ? 'TV Show' : 'Movie');
     if (name!=='scan') stopCamera();
   }
   document.querySelectorAll('.tab').forEach(t=> t.addEventListener('click', ()=> switchTab(t.dataset.tab)));
@@ -3238,8 +3245,9 @@
 
   function buildScanConfig(){
     const base = {
-      fps: 20,
-      qrbox: { width: 320, height: 110 },
+      fps: 15,
+      // a wide, tall scan box gives the decoder more pixels to work with
+      qrbox: (vw, vh) => ({ width: Math.floor(Math.min(vw * 0.92, 480)), height: Math.floor(Math.min(vh * 0.45, 190)) }),
       experimentalFeatures: {
         useBarCodeDetectorIfSupported: true
       }
@@ -3277,15 +3285,24 @@
         advanced: [{ focusMode: 'continuous' }]
       }
     });
+    // A real DVD barcode passes its check digit and is read twice in a row; this filters out misreads
+    // that would otherwise pull up the wrong movie (or waste a free lookup).
+    let lastRead = '', lastReadAt = 0, readCount = 0;
     const onDecode = (decodedText)=>{
-      $('barcodeInput').value = decodedText;
+      const code = digitsOnly(decodedText);
+      if (!gtinValid(code)) return;
+      const now = Date.now();
+      if (code === lastRead && now - lastReadAt < 1500) readCount++; else { lastRead = code; readCount = 1; }
+      lastReadAt = now;
+      if (readCount < 2) return;
+      try{ if (navigator.vibrate) navigator.vibrate(40); }catch(e){}
       stopCamera();
-      lookupBarcode(decodedText);
+      handleBarcode(code);
     };
     const onFail = ()=>{ /* per-frame scan failure, ignore */ };
     const onStarted = ()=>{
       camRunning = true;
-      $('scanHint').textContent = 'Fill the box with just the barcode — hold steady, well-lit, ~6 in away.';
+      $('scanHint').textContent = 'Fill the box with just the barcode. Hold steady, good light, about 6 in away. Still not reading? Use "Scan from a photo" below.';
       $('startCamBtn').style.display='none';
       $('stopCamBtn').style.display='block';
       checkFlashSupport();
@@ -3341,8 +3358,140 @@
   $('barcodeLookupBtn').addEventListener('click', ()=>{
     const code = $('barcodeInput').value.trim();
     if (!code){ toast('Enter a barcode first.'); return; }
-    lookupBarcode(code);
+    handleBarcode(code);
   });
+
+  // ---------------- Barcode helpers ----------------
+  function digitsOnly(s){ return (s || '').replace(/\D/g, ''); }
+  function gtinValid(code){
+    if (![8, 12, 13, 14].includes(code.length)) return false;
+    const d = code.split('').map(Number);
+    const check = d.pop();
+    let sum = 0;
+    d.reverse().forEach((n, i)=>{ sum += n * (i % 2 === 0 ? 3 : 1); });
+    return (10 - (sum % 10)) % 10 === check;
+  }
+  // The same disc can be stored as a 12-digit UPC-A or a 13-digit EAN with a leading 0; try both.
+  function barcodeVariants(raw){
+    const c = digitsOnly(raw);
+    const out = [];
+    const add = v => { if (v && !out.includes(v)) out.push(v); };
+    add(c);
+    if (c.length === 12) add('0' + c);
+    if (c.length === 13 && c[0] === '0') add(c.slice(1));
+    if (c.length === 14){ add(c.slice(1)); if (c[1] === '0') add(c.slice(2)); }
+    return out;
+  }
+
+  // Entry point for every barcode (live camera, photo, or typed)
+  async function handleBarcode(raw){
+    const code = digitsOnly(raw);
+    $('barcodeInput').value = code;
+    if (!code){ toast('Enter a barcode first.'); return; }
+    if ([12, 13].includes(code.length) && !gtinValid(code)){
+      $('scanHint').textContent = "That barcode's check digit doesn't add up, so a digit is probably wrong. Re-scan it or check the numbers.";
+      toast('Barcode looks mistyped or misread.');
+      return;
+    }
+    const variants = barcodeVariants(code);
+    const owned = collection.filter(m => m.barcode && variants.includes(digitsOnly(m.barcode)));
+    if (owned.length){ showOwnedBarcodePane(owned, code); return; }
+    lookupBarcode(code);
+  }
+
+  // Your own Archive is the first place a barcode is checked (like Discogs showing "in your collection")
+  function showOwnedBarcodePane(owned, code){
+    const m = owned[0];
+    const poster = m.posterUrl
+      ? `<img src="${escapeAttr(m.posterUrl)}" style="width:90px; border-radius:6px; flex-shrink:0;" onerror="this.style.display='none'" />`
+      : `<div class="cover-fallback" style="width:90px;">${escapeHtml(m.title)}</div>`;
+    $('f_barcode').value = code;
+    $('resultPane').innerHTML = `
+      <div style="text-align:center; font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:1.5px; color:var(--amber); text-transform:uppercase; margin-bottom:12px;">📼 Already in your Archive</div>
+      <div style="display:flex; gap:14px; margin-bottom:16px;">
+        ${poster}
+        <div>
+          <h3 style="margin:0 0 6px; font-family:'Anton', sans-serif; font-size:20px; color:var(--ink);">${escapeHtml(m.title)}</h3>
+          ${m.season ? `<div style="font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--teal); margin-bottom:6px;">${escapeHtml(m.season)}</div>` : ''}
+          <div class="badgerow"><span class="badge fmt">${escapeHtml(m.format || 'DVD')}</span>${m.year ? `<span class="badge rate">${escapeHtml(m.year)}</span>` : ''}</div>
+          <div style="font-size:11.5px; color:var(--muted); margin-top:8px;">Barcode ${escapeHtml(code)}${owned.length > 1 ? ` · ${owned.length} copies` : ''}</div>
+        </div>
+      </div>
+      <div class="modal-actions" style="border-top:none; padding-top:0; margin-top:0; flex-wrap:wrap;">
+        <button class="btn btn-ghost" id="ownedViewBtn" style="flex:1;">View it</button>
+        <button class="btn btn-primary" id="ownedAddBtn" style="flex:1;">Add another copy</button>
+      </div>
+      <button class="btn btn-ghost" id="ownedCancelBtn" style="width:100%; margin-top:8px;">Scan something else</button>`;
+    $('resultPane').style.display = 'block';
+    $('formSections').style.display = 'none';
+    $('ownedViewBtn').onclick = ()=>{ closeAdd(); openDetail(m.id); };
+    $('ownedAddBtn').onclick = ()=>{ hideResultPane(); lookupBarcode(code); };
+    $('ownedCancelBtn').onclick = ()=>{ hideResultPane(); switchTab('scan'); };
+  }
+
+  // ---------------- Barcode from a still photo ----------------
+  // The live video feed is low-res and often out of focus; a photo from the phone's own camera is
+  // sharp and high-res. We try the whole photo, then tighter crops, since the decoder does best
+  // when the barcode fills the frame.
+  $('photoScanBtn').addEventListener('click', ()=> $('photoScanInput').click());
+  $('photoScanInput').addEventListener('change', async e=>{
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    stopCamera();
+    $('scanHint').textContent = 'Reading the photo…';
+    let code = null;
+    try{ code = await decodeBarcodeFromImageFile(file); }catch(err){ console.error(err); }
+    if (!code){
+      $('scanHint').textContent = "Couldn't find a barcode in that photo. Get close so the barcode fills the width, avoid glare, and keep it flat. Or type the numbers below.";
+      toast('No barcode found in that photo.');
+      return;
+    }
+    $('scanHint').textContent = 'Got it!';
+    handleBarcode(code);
+  });
+
+  function loadImageFromFile(file){
+    return new Promise((resolve, reject)=>{
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = ()=>{ URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('bad image')); };
+      img.src = url;
+    });
+  }
+  const PHOTO_CROPS = [
+    [0, 0, 1, 1], [0, 0.25, 1, 0.5], [0, 0.35, 1, 0.3], [0, 0.5, 1, 0.5], [0, 0, 1, 0.5],
+    [0, 0.6, 1, 0.4], [0.1, 0.1, 0.8, 0.8], [0, 0.7, 1, 0.3],
+  ];
+  async function decodeBarcodeFromImageFile(file){
+    if (typeof Html5Qrcode === 'undefined') throw new Error('scanner library not loaded');
+    const img = await loadImageFromFile(file);
+    const scanner = new Html5Qrcode('reader', { verbose: false, formatsToSupport: buildScanConfig().formatsToSupport, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    const MAX = 2000;
+    const supportsFilter = (()=>{ try{ return 'filter' in document.createElement('canvas').getContext('2d'); }catch(e){ return false; } })();
+    for (const [fx, fy, fw, fh] of PHOTO_CROPS){
+      const sx = Math.round(img.naturalWidth * fx), sy = Math.round(img.naturalHeight * fy);
+      const sw = Math.round(img.naturalWidth * fw), sh = Math.round(img.naturalHeight * fh);
+      const scale = Math.min(1, MAX / Math.max(sw, sh));
+      const tw = Math.max(1, Math.round(sw * scale)), th = Math.max(1, Math.round(sh * scale));
+      for (const boost of (supportsFilter ? [false, true] : [false])){
+        const canvas = document.createElement('canvas');
+        canvas.width = tw; canvas.height = th;
+        const ctx = canvas.getContext('2d');
+        if (boost) ctx.filter = 'grayscale(1) contrast(1.5)';
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.92));
+        if (!blob) continue;
+        try{
+          const text = await scanner.scanFile(new File([blob], 'crop.jpg', { type: 'image/jpeg' }), false);
+          const code = digitsOnly(text);
+          if (gtinValid(code)) return code;
+        }catch(e){ /* nothing in this crop; try the next */ }
+      }
+    }
+    return null;
+  }
   $('titleLookupBtn').addEventListener('click', ()=>{
     const title = $('titleLookupInput').value.trim();
     if (!title){ toast('Enter a title first.'); return; }
@@ -3598,6 +3747,12 @@
     currentDraftTmdbId = data.tmdbId || null;
     currentDraftCollectionId = data.collectionId || null;
     currentDraftCollectionName = data.collectionName || null;
+    // A TV show being added (not edited): pick seasons instead of filling one blank form
+    if (!editingId && currentMediaType === 'tv' && data.seasons && data.seasons.length){
+      const ctx = pendingSeasonCtx;
+      pendingSeasonCtx = null;
+      showSeasonPicker(data, ctx);
+    }
   }
 
   async function omdbLookupByTitle(title, year, type){
@@ -3666,6 +3821,7 @@
 
   async function upcLookup(barcode){
     const res = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(barcode)}`);
+    if (res.status === 429) throw new Error('rate');
     if (!res.ok) throw new Error('upc lookup failed');
     const data = await res.json();
     if (!data.items || !data.items.length) return null;
@@ -3699,16 +3855,39 @@
   }
 
   // Tries the primary barcode database first, then a second free source if that misses.
+  // Remember what the free database told us so a re-scan costs no lookups (the free tier is tightly limited)
+  const UPC_CACHE_KEY = 'shelf_upc_cache_v1';
+  function upcCacheRead(){ try{ return JSON.parse(localStorage.getItem(UPC_CACHE_KEY) || '{}'); }catch(e){ return {}; } }
+  function upcCacheSet(code, product){
+    try{
+      const c = upcCacheRead();
+      c[code] = { title: product.title, category: product.category || '', description: product.description || '', images: product.images || [], at: Date.now() };
+      const keys = Object.keys(c);
+      if (keys.length > 200) keys.sort((a,b)=> c[a].at - c[b].at).slice(0, keys.length - 200).forEach(k => delete c[k]);
+      localStorage.setItem(UPC_CACHE_KEY, JSON.stringify(c));
+    }catch(e){}
+  }
+
+  // Returns { product, status } where status is 'ok', 'not_found', 'rate_limited' or 'network'
   async function findProductByBarcode(barcode){
-    try{
-      const primary = await upcLookup(barcode);
-      if (primary) return primary;
-    }catch(e){ /* fall through to the backup source */ }
-    try{
-      const secondary = await eandataLookup(barcode);
-      if (secondary) return secondary;
-    }catch(e){ /* both sources came up empty */ }
-    return null;
+    const variants = barcodeVariants(barcode);
+    const cache = upcCacheRead();
+    for (const v of variants){ if (cache[v]) return { product: cache[v], status: 'ok' }; }
+    let status = 'not_found';
+    for (const v of variants){
+      try{
+        const p = await upcLookup(v);
+        if (p){ upcCacheSet(v, p); return { product: p, status: 'ok' }; }
+      }catch(e){
+        status = e.message === 'rate' ? 'rate_limited' : 'network';
+        if (status === 'rate_limited') break;
+      }
+      try{
+        const s = await eandataLookup(v);
+        if (s){ upcCacheSet(v, s); return { product: s, status: 'ok' }; }
+      }catch(e){ /* keep going */ }
+    }
+    return { product: null, status };
   }
 
   async function lookupBarcode(barcode){
@@ -3716,17 +3895,15 @@
     switchTab('manual');
     setStatus(`<div class="status-line"><span class="spinner"></span> Looking up barcode ${escapeHtml(barcode)}…</div>`);
 
-    let product;
-    try{
-      product = await findProductByBarcode(barcode);
-    }catch(networkErr){
-      setStatus(`<div class="status-line" style="color:var(--pink);">Automatic lookup didn't come through this time. Type the title below and tap "Fetch Info".</div>`);
-      setTimeout(()=> $('titleLookupInput').focus(), 50);
-      return;
-    }
-
+    const found = await findProductByBarcode(barcode);
+    const product = found.product;
     if (!product){
-      setStatus(`<div class="status-line" style="color:var(--pink);">No match for that barcode. Type the title below and tap "Fetch Info" instead.</div>`);
+      const msgs = {
+        not_found: `That barcode isn't in the free database (common for older DVDs and box sets). Search the title below. The barcode stays attached, so your Archive will recognize this disc next time you scan it.`,
+        rate_limited: `The free barcode database is rate-limited right now (it only allows a few lookups per minute). Search the title below, or scan again in a minute. The barcode stays attached.`,
+        network: `The barcode lookup didn't come through. Check your connection, or search the title below. The barcode stays attached.`,
+      };
+      setStatus(`<div class="status-line" style="color:var(--pink);">${msgs[found.status] || msgs.not_found}</div>`);
       setTimeout(()=> $('titleLookupInput').focus(), 50);
       return;
     }
@@ -3738,6 +3915,23 @@
     const productText = `${product.title || ''} ${product.category || ''} ${product.description || ''}`;
     const looksLikeTv = /\b(season|seasons|complete series|tv series)\b/i.test(productText) && !/\bmotion picture\b/i.test(productText);
     setMediaType(looksLikeTv ? 'tv' : 'movie');
+
+    // Best match first, with the other candidates one tap away (like picking the right release on Discogs)
+    if (getTmdbKey()){
+      const query = looksLikeTv ? stripSeasonText(searchTitle) : searchTitle;
+      let cands = null;
+      try{ cands = await searchTmdbMulti(query); }catch(e){ cands = null; }
+      if (cands && cands.length){
+        const want = looksLikeTv ? 'tv' : 'movie';
+        cands = cands.filter(c => c.mediaType === want).concat(cands.filter(c => c.mediaType !== want));
+        barcodeCtx = {
+          product, candidates: cands, image: productImage, format: guessedFormat,
+          hint: looksLikeTv ? parseSeasonHint(productText) : null,
+        };
+        await pickBarcodeCandidate(0);
+        return;
+      }
+    }
 
     if (!getOmdbKey() && !getTmdbKey()){
       $('f_title').value = searchTitle;
@@ -3787,7 +3981,81 @@
     setStatus(`<div class="status-line" style="color:var(--pink);">${msg}</div>`);
   }
 
+  async function pickBarcodeCandidate(i){
+    const ctx = barcodeCtx;
+    if (!ctx || !ctx.candidates[i]) return;
+    const r = ctx.candidates[i];
+    ctx.index = i;
+    hideResultPane();
+    switchTab('manual');
+    setStatus(`<div class="status-line"><span class="spinner"></span> Loading "${escapeHtml(r.title)}"…</div>`);
+    setMediaType(r.mediaType);
+    try{
+      const details = r.mediaType === 'tv' ? await tmdbGetTvDetailsById(r.id) : await tmdbGetMovieDetailsById(r.id);
+      if (!details) throw new Error('no details');
+      pendingSeasonCtx = { format: ctx.format, hint: ctx.hint };
+      fillDraftFromTmdb(details, r.title, ctx.image, ctx.format);
+      pendingSeasonCtx = null;
+      if (r.mediaType !== 'tv'){
+        const preview = {
+          title: $('f_title').value, year: $('f_year').value, format: $('f_format').value,
+          rating: $('f_rating').value, runtime: $('f_runtime').value, plot: $('f_plot').value, posterUrl: $('f_poster').value,
+        };
+        showResultPane(preview, findSiblings({ id: null, title: preview.title }).length);
+      }
+      setStatus('');
+    }catch(e){
+      setStatus(`<div class="status-line" style="color:var(--pink);">Couldn't load that one. Pick another match or search by title below.</div>`);
+      renderBarcodeCandidates();
+    }
+  }
+
+  // Adds a "Scanned: ..." line and a "not the right one?" button to whichever result card is showing
+  function decorateBarcodeResultPane(){
+    if (!barcodeCtx || !barcodeCtx.product) return;
+    const pane = $('resultPane');
+    if (!pane || pane.style.display === 'none' || pane.querySelector('.scanned-line')) return;
+    const line = document.createElement('div');
+    line.className = 'scanned-line';
+    line.style.cssText = "font-size:11.5px; color:var(--muted); text-align:center; margin:-4px 0 12px; overflow-wrap:anywhere;";
+    line.textContent = `Barcode ${$('f_barcode').value} → "${barcodeCtx.product.title}"`;
+    pane.insertBefore(line, pane.firstChild.nextSibling);
+    if (barcodeCtx.candidates.length > 1){
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn btn-ghost'; btn.style.cssText = 'width:100%; margin-top:8px;';
+      btn.textContent = 'Not the right one? See other matches';
+      btn.onclick = renderBarcodeCandidates;
+      pane.appendChild(btn);
+    }
+  }
+
+  function renderBarcodeCandidates(){
+    const ctx = barcodeCtx;
+    if (!ctx) return;
+    seasonPickerActive = false;
+    $('resultPane').innerHTML = `
+      <div style="text-align:center; font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:1.5px; color:var(--teal); text-transform:uppercase; margin-bottom:6px;">Which one is it?</div>
+      <div style="font-size:11.5px; color:var(--muted); text-align:center; margin-bottom:12px; overflow-wrap:anywhere;">Barcode ${escapeHtml($('f_barcode').value)} → "${escapeHtml(ctx.product.title)}"</div>
+      ${ctx.candidates.map((r, i) => `
+        <div class="sr-row" data-idx="${i}">
+          ${r.posterUrl ? `<img src="${escapeAttr(r.posterUrl)}" style="width:32px; height:48px; object-fit:cover; border-radius:3px; flex-shrink:0;" />` : `<div style="width:32px; height:48px; border-radius:3px; background:#132a75; flex-shrink:0;"></div>`}
+          <div style="flex:1;">${escapeHtml(r.title)} ${r.year ? `<span style="color:var(--muted);">(${escapeHtml(r.year)})</span>` : ''}
+            <span class="badge fmt" style="margin-left:6px;">${r.mediaType === 'tv' ? 'TV' : 'Movie'}</span></div>
+        </div>`).join('')}
+      <button type="button" class="btn btn-ghost" id="candSearchBtn" style="width:100%; margin-top:4px;">None of these. Search by title instead</button>`;
+    $('resultPane').style.display = 'block';
+    $('formSections').style.display = 'none';
+    $('resultPane').querySelectorAll('.sr-row').forEach(row => {
+      row.addEventListener('click', ()=> pickBarcodeCandidate(parseInt(row.dataset.idx, 10)));
+    });
+    $('candSearchBtn').onclick = ()=>{
+      barcodeCtx = null; hideResultPane(); switchTab('manual');
+      setTimeout(()=> $('titleLookupInput').focus(), 50);
+    };
+  }
+
   async function selectTitleLookupResult(r){
+    barcodeCtx = null; pendingSeasonCtx = null;
     $('titleLookupResults').innerHTML = '';
     setStatus(`<div class="status-line"><span class="spinner"></span> Loading details for "${escapeHtml(r.title)}"…</div>`);
     setMediaType(r.mediaType || 'movie');
